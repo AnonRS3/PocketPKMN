@@ -585,23 +585,11 @@ static int full_read(session *s, u8 *buf)
 	return r;
 }
 
-// Save buf as the next free eeprom_NNN.bin. Returns 0 and the path.
-static int save_backup(const u8 *buf, char *path, size_t path_size)
+// Save buf to path and read it back to verify it was written intact.
+static int save_backup_file(const u8 *buf, const char *path)
 {
 	ensure_dir();
-	FILE *f = NULL;
-	for (int n = 1; n < 10000; n++) { // audit M4: not only up to 999
-		snprintf(path, path_size, APP_DIR "/eeprom_%03d.bin", n);
-		f = fopen(path, "rb");
-		if (!f)
-			break;
-		fclose(f);
-		f = NULL;
-		path[0] = '\0';
-	}
-	if (!path[0])
-		return -1;
-	f = fopen(path, "wb");
+	FILE *f = fopen(path, "wb");
 	if (!f)
 		return -1;
 	int ok = fwrite(buf, 1, PW_EEPROM_SIZE, f) == PW_EEPROM_SIZE;
@@ -620,12 +608,88 @@ static int save_backup(const u8 *buf, char *path, size_t path_size)
 	return ok ? 0 : -1;
 }
 
+// Save buf as the next free eeprom_NNN.bin. Returns 0 and the path.
+static int save_backup(const u8 *buf, char *path, size_t path_size)
+{
+	ensure_dir();
+	FILE *f = NULL;
+	for (int n = 1; n < 10000; n++) { // audit M4: not only up to 999
+		snprintf(path, path_size, APP_DIR "/eeprom_%03d.bin", n);
+		f = fopen(path, "rb");
+		if (!f)
+			break;
+		fclose(f);
+		f = NULL;
+		path[0] = '\0';
+	}
+	if (!path[0])
+		return -1;
+	return save_backup_file(buf, path);
+}
+
+// Per-walker initial safety backup: eeprom_init_<walker_key>.bin.
+// Stored separately from eeprom_NNN.bin so MAX_FILES=64 never evicts it from disk.
+#define MAX_INIT_KEYS 16
+static struct {
+	u8 unique_id[0x28];
+} init_keys[MAX_INIT_KEYS];
+static int init_key_count;
+
+static void init_backup_path(const pw_identity *id, char *path, size_t path_size)
+{
+	snprintf(path, path_size, APP_DIR "/eeprom_init_%08lx.bin", walker_key(id));
+}
+
+// Scan existing per-walker initial backups into RAM BEFORE session_open() (no SD I/O during IR).
+static void scan_init_backups(void)
+{
+	init_key_count = 0;
+	DIR *d = opendir(APP_DIR);
+	if (!d)
+		return;
+	struct dirent *e;
+	while ((e = readdir(d)) && init_key_count < MAX_INIT_KEYS) {
+		if (strncmp(e->d_name, "eeprom_init_", 12) != 0 || strlen(e->d_name) != 24 ||
+		    strcmp(e->d_name + 20, ".bin") != 0)
+			continue;
+		char path[96];
+		snprintf(path, sizeof(path), APP_DIR "/%s", e->d_name);
+		FILE *f = fopen(path, "rb");
+		if (!f)
+			continue;
+		static u8 back[PW_EEPROM_SIZE];
+		size_t n = fread(back, 1, PW_EEPROM_SIZE, f);
+		fclose(f);
+		if (n == PW_EEPROM_SIZE && !memcmp(back, "nintendo", 8)) {
+			memcpy(init_keys[init_key_count].unique_id, back + EE_UNIQUE_ID, 0x28);
+			init_key_count++;
+		}
+	}
+	closedir(d);
+}
+
+// Pure in-memory check (safe while an IR link is open).
+static int has_walker_backup(const pw_identity *id)
+{
+	for (int i = 0; i < init_key_count; i++)
+		if (memcmp(init_keys[i].unique_id, id->unique_id, 0x28) == 0)
+			return 1;
+	return 0;
+}
+
+static int save_init_backup(const u8 *buf, const pw_identity *id, char *path, size_t path_size)
+{
+	init_backup_path(id, path, path_size);
+	return save_backup_file(buf, path);
+}
+
 // Every operation that writes runs in two connections. A real walker drops a
 // link that is silent for well under half a second (test 6: no answer 0.4 s
 // after its last reply), so nothing slow - saving to the SD card, waiting for
 // the user - may happen while it is connected.
-//   Part 1: connect, full backup, let the walker go; then save the backup and
-//           ask the questions with no walker connected.
+//   Part 1: connect, full backup (or targeted reads when already backed up),
+//           let the walker go; then save the backup (if any) and ask the
+//           questions with no walker connected.
 //   Part 2: the user chooses CONNECT again; the app does the writes in one go.
 
 static int part1_backup(const char *title, const char *what, pw_identity *id, u8 *id_raw)
@@ -657,6 +721,96 @@ static int part1_backup(const char *title, const char *what, pw_identity *id, u8
 	}
 	printf("Saved %s\nYou can put the walker down.\n", path + 5);
 	dbg_printf("safety backup saved %s", path);
+	flush_log();
+	return 0;
+}
+
+// Part 1 for Send to walker (mode=0) and End walk (mode=1).
+// Takes a full 2-pass backup if force_backup is set OR if this walker has no
+// initial backup yet (eeprom_init_<walker_key>.bin). Otherwise reads only the
+// slices actually needed for the transfer.
+static int part1_targeted(const char *title, const char *what, int mode, int force_backup,
+                          pw_identity *id, u8 *id_raw)
+{
+	scan_init_backups();
+	session s;
+	char t[64];
+	snprintf(t, sizeof(t), force_backup ? "%s\nPart 1 of 2: safety backup" : "%s\nPart 1 of 2", title);
+	int r = session_open(&s, t, what);
+	int need_init = 0, do_full = force_backup;
+	if (r == 0) {
+		print_identity(&s.id);
+		need_init = !has_walker_backup(&s.id);
+		do_full = force_backup || need_init;
+		if (do_full) {
+			printf(need_init ? "\nFirst time seeing this walker:\none-time backup (~25 s).\n"
+			                 : "\nKeep the walker still (~25 s).\n");
+			refresh();
+			r = full_read(&s, eeprom);
+		} else {
+			printf("\nReading walker info...\n");
+			refresh();
+			memset(eeprom, 0, sizeof(eeprom));
+			u64 t0 = dbg_now_us();
+			s.link.read_retries = 0;
+			trace_quiet = 1;
+			if (mode == 0) {
+				// Send to walker: 10-12 chunks (paired) or 15 chunks (unpaired)
+				const int paired = (s.id.flags & PW_IDFLAG_PAIRED) != 0;
+				if (!paired)
+					r = read_range(&s, 0x8C80, eeprom + 0x8C80, 0x280);
+				if (r == 0 && paired && (s.id.flags & PW_IDFLAG_HAS_POKE))
+					r = read_range(&s, EE_ROUTE, eeprom + EE_ROUTE, 0x100);
+				if (r == 0)
+					r = read_range(&s, EE_TEAM, eeprom + EE_TEAM, EE_TEAM_SIZE);
+				if (r == 0)
+					r = read_chunk(&s, 0xCE80, eeprom + 0xCE80);
+				if (r == 0)
+					r = read_range(&s, 0x1200, eeprom + 0x1200, 0x200);
+			} else {
+				// End walk: RouteInfo + sprites + special flags (29-31 chunks)
+				r = read_range(&s, EE_ROUTE, eeprom + EE_ROUTE, 0x100);
+				if (r == 0)
+					r = read_range(&s, 0x9180, eeprom + 0x9180, 0x800);
+				if (r == 0)
+					r = read_range(&s, 0x9A00, eeprom + 0x9A00, 0x500);
+				if (r == 0)
+					r = read_chunk(&s, EE_SPECIAL_FLAGS, eeprom + EE_SPECIAL_FLAGS);
+				if (r == 0 && (eeprom[EE_SPECIAL_FLAGS] & 0x20))
+					r = read_chunk(&s, 0xBA00, eeprom + 0xBA00);
+				if (r == 0 && (eeprom[EE_SPECIAL_FLAGS] & 0x40))
+					r = read_chunk(&s, 0xBD00, eeprom + 0xBD00);
+			}
+			trace_quiet = 0;
+			dbg_printf("targeted read (%s) finished with %s after %lu ms: %u retried reads, %u reconnects",
+			           mode == 0 ? "send" : "end", pw_strerror(r), (unsigned long)((dbg_now_us() - t0) / 1000),
+			           s.link.read_retries, s.reconnects);
+		}
+		if (r == 0) {
+			*id = s.id;
+			memcpy(id_raw, s.id_raw, PW_IDENTITY_SIZE);
+		}
+	}
+	session_close(&s, r != PW_ERR_CANCELLED);
+	if (r < 0) {
+		printf(do_full ? "Backup failed: %s\nNothing was written.\n" : "Read failed: %s\nNothing was written.\n",
+		       pw_strerror(r));
+		result_sound(r);
+		return r;
+	}
+	if (do_full) {
+		char path[96];
+		int ok = need_init ? save_init_backup(eeprom, id, path, sizeof(path))
+		                   : save_backup(eeprom, path, sizeof(path));
+		if (ok < 0) {
+			printf("Could not save the backup!\nNothing was written.\n");
+			return -1;
+		}
+		printf("Saved %s\nYou can put the walker down.\n", path + 5);
+		dbg_printf("%s saved %s", need_init ? "initial walker backup" : "safety backup", path);
+	} else {
+		printf("Walker info read.\nYou can put the walker down.\n");
+	}
 	flush_log();
 	return 0;
 }
@@ -1613,9 +1767,12 @@ static void do_send_walk(void)
 	           it.label, fp, from_pack ? "from the pack" : "PLACEHOLDER", walk_course);
 	printf("Send \"%s\" (%s)\non the route \"%s\".\n\n", nick, it.label, walk_course);
 
+	int want_backup = ask("Take a fresh Pokewalker backup\nfirst? (~25 s)", 0);
+
 	pw_identity id;
 	u8 id_raw[PW_IDENTITY_SIZE];
-	if (part1_backup("SEND TO WALKER", "send walk (backup)", &id, id_raw) < 0) {
+	if (part1_targeted("SEND TO WALKER", want_backup ? "send walk (backup)" : "send walk (targeted)",
+	                   0, want_backup, &id, id_raw) < 0) {
 		wait_key();
 		return;
 	}
@@ -2317,9 +2474,12 @@ static void do_walk_end(void)
 	pending_resume(0); // v0.70: an earlier walk's waiting catches / items first
 	if (wp_load(PENDING_PATH, &pend) && pend.state == WP_ENDED && pending_blocks("end another walk"))
 		return;
+	int want_backup = ask("Take a fresh Pokewalker backup\nfirst? (~25 s)", 0);
+
 	pw_identity id;
 	u8 id_raw[PW_IDENTITY_SIZE];
-	if (part1_backup("WALK END", "walk end (backup)", &id, id_raw) < 0) {
+	if (part1_targeted("WALK END", want_backup ? "walk end (backup)" : "walk end (targeted)",
+	                   1, want_backup, &id, id_raw) < 0) {
 		wait_key();
 		return;
 	}

@@ -792,10 +792,17 @@ namespace
         }
     }
 
-    // Look through every installed SD title for a Gen 1/2 save PKSM-Core knows.
-    std::vector<FoundSave> scanVcSaves()
+    // Look through installed SD/game card titles for Pokemon saves PKSM-Core knows.
+    // When onlyTid != 0, reads only that title (both SD and game card copies) and skips DS scanning unless onlyTid is
+    // a DS title (in which case only DS scanning runs, because TWiLight Menu paths are stored as a hash in the ID).
+    std::vector<FoundSave> scanVcSaves(u64 onlyTid = 0)
     {
         std::vector<FoundSave> found;
+        if (onlyTid && isDsTid(onlyTid))
+        {
+            scanDsSaves(found);
+            return found;
+        }
         Result r = amInit();
         if (R_FAILED(r))
         {
@@ -832,6 +839,8 @@ namespace
         for (auto [tid, media] : titles)
         {
             if ((tid >> 32) != 0x00040000) // applications only
+                continue;
+            if (onlyTid && tid != onlyTid)
                 continue;
             std::shared_ptr<u8[]> data;
             u32 length = 0;
@@ -921,7 +930,8 @@ namespace
                 boxes ? f.sav->maxSlot() / boxes : 0);
             found.push_back(std::move(f));
         }
-        scanDsSaves(found); // v0.61
+        if (!onlyTid)
+            scanDsSaves(found); // v0.61
         return found;
     }
 
@@ -3092,7 +3102,7 @@ extern "C" int storage_return_to_game(char* msg, int msg_size)
     }
     GbaSessionGuard gba;
     storage_games_release(); // free cached g_games before allocating new saves and before scanDsSaves() clears g_ds
-    std::vector<FoundSave> saves = scanVcSaves();
+    std::vector<FoundSave> saves = scanVcSaves(tid);
     resolveMoves(saves); // v0.86 (finding 6): moves cut off earlier are settled before anything else
     // v0.50 (audit S7): the copy it came from (game card or SD), if recorded. Only that copy, or with the user's
     // OK another copy of the same game when that one is not here.
@@ -3774,7 +3784,7 @@ extern "C" int storage_deliver_catches(const unsigned char* entry, const storage
     std::vector<u8> origin(entry + BANK_ORIGIN, entry + BANK_ENTRY);
     GbaSessionGuard gba;
     storage_games_release(); // free cached g_games before allocating new saves and before scanDsSaves() clears g_ds
-    std::vector<FoundSave> saves = scanVcSaves();
+    std::vector<FoundSave> saves = scanVcSaves(tid);
     resolveMoves(saves); // v0.86 (finding 6): moves cut off earlier are settled before anything else
     FoundSave* fs = entrySave(saves, entry, tid);
     if (!fs)
@@ -3978,7 +3988,7 @@ extern "C" int storage_deliver_items(const unsigned char* entry, const storage_f
     }
     GbaSessionGuard gba;
     storage_games_release(); // free cached g_games before allocating new saves and before scanDsSaves() clears g_ds
-    std::vector<FoundSave> saves = scanVcSaves();
+    std::vector<FoundSave> saves = scanVcSaves(tid);
     resolveMoves(saves); // v0.86 (finding 6): moves cut off earlier are settled before anything else
     FoundSave* fs = entrySave(saves, entry, tid);
     if (fs && fs->gba)

@@ -148,9 +148,12 @@ typedef struct storage_game_info {
 // v0.52: the badges / Hall of Fame of a game seen by the last storage_games_scan (kept after the release). 1 = known.
 int storage_game_progress(unsigned long long title_id, int *badges, int *hof);
 
-// Scans the saves (also loads the Pokemon data and the bank). Keeps them until storage_games_release.
-// Returns the count (0 = none found) or -1 with why.
+// Scans the saves (also loads the Pokemon data and the bank), or reuses the cached scan until
+// storage_games_release(). Closes the GBA PxiFS0 session right after scanning. Returns the count (0 = none found)
+// or -1 with why.
 int storage_games_scan(storage_game_info *out, int max, char *why, int why_size);
+int storage_games_cached(void);
+void storage_games_close_session(void);
 void storage_games_release(void);
 
 typedef struct storage_box_mon {

@@ -419,18 +419,23 @@ static void release_all(void)
 	for (int i = 0; i < ngames; i++)
 		ui_title_free(&icons[i]);
 	ngames = 0;
-	storage_games_release();
+	if (storage_games_cached())
+		storage_games_close_session();
+	else
+		storage_games_release();
 }
 
 int ui_pick_for_walk(char *why, int why_size)
 {
 	why[0] = 0;
-	ui_loading("Looking for your games…"); // v0.43: the scan reads every save - show something first
+	if (!storage_games_cached())
+		ui_loading("Looking for your games…"); // v0.43: the scan reads every save - show something first
 	ngames = storage_games_scan(games, MAX_GAMES, why, why_size);
 	if (ngames <= 0) {
 		if (ngames == 0)
 			snprintf(why, (size_t)why_size, "No Pokemon save found.\n(Has the game been saved at least once?)");
 		release_all();
+		storage_games_release();
 		return -1;
 	}
 	for (int i = 0; i < ngames; i++)

@@ -2646,6 +2646,7 @@ extern "C" void storage_browse(PrintConsole* top, PrintConsole* bottom)
         waitKeys(KEY_A | KEY_B);
         return;
     }
+    storage_games_release(); // free cached g_games before allocating new saves and before scanDsSaves() clears g_ds
     std::vector<FoundSave> saves = scanVcSaves();
     resolveMoves(saves); // v0.86 (finding 6): moves cut off earlier are settled before anything else
     dbg_flush(LOG_PATH);
@@ -3090,6 +3091,7 @@ extern "C" int storage_return_to_game(char* msg, int msg_size)
         return 0;
     }
     GbaSessionGuard gba;
+    storage_games_release(); // free cached g_games before allocating new saves and before scanDsSaves() clears g_ds
     std::vector<FoundSave> saves = scanVcSaves();
     resolveMoves(saves); // v0.86 (finding 6): moves cut off earlier are settled before anything else
     // v0.50 (audit S7): the copy it came from (game card or SD), if recorded. Only that copy, or with the user's
@@ -3185,6 +3187,7 @@ extern "C" int storage_pick_for_walk(PrintConsole* top, PrintConsole* bottom)
         }
         return 0;
     }
+    storage_games_release(); // free cached g_games before allocating new saves and before scanDsSaves() clears g_ds
     std::vector<FoundSave> saves = scanVcSaves();
     resolveMoves(saves); // v0.86 (finding 6): moves cut off earlier are settled before anything else
     dbg_flush(LOG_PATH);
@@ -3231,8 +3234,10 @@ extern "C" int storage_pick_for_walk(PrintConsole* top, PrintConsole* bottom)
 namespace
 {
     std::vector<FoundSave> g_games;
+    std::vector<storage_game_info> g_gamesInfo;
     std::vector<bool> g_gameEntered;
     std::unique_ptr<GbaSessionGuard> g_gbaGuard;
+    bool g_gamesValid = false;
 
     int genOf(const pksm::Sav& sav)
     {
@@ -3253,10 +3258,22 @@ namespace
     void copyStr(char* out, size_t n, const std::string& s) { snprintf(out, n, "%s", s.c_str()); }
 }
 
+extern "C" int storage_games_cached(void)
+{
+    return g_gamesValid ? 1 : 0;
+}
+
+extern "C" void storage_games_close_session(void)
+{
+    g_gbaGuard.reset(); // closes PxiFS0 without clearing the cached game list
+}
+
 extern "C" void storage_games_release(void)
 {
     g_games.clear();
+    g_gamesInfo.clear();
     g_gameEntered.clear();
+    g_gamesValid = false;
     g_gbaGuard.reset(); // ends the GBA session (as GbaSessionGuard at the end of storage_pick_for_walk)
 }
 
@@ -3377,6 +3394,14 @@ extern "C" int storage_game_progress(unsigned long long title_id, int* badges, i
 
 extern "C" int storage_games_scan(storage_game_info* out, int max, char* why, int why_size)
 {
+    if (g_gamesValid)
+    {
+        int n = (out && max > 0) ? std::min((int)g_gamesInfo.size(), max) : 0;
+        for (int i = 0; i < n; i++)
+            out[i] = g_gamesInfo[i];
+        dbg_printf("storage: reusing cached game list (%d game(s))", n);
+        return n;
+    }
     storage_games_release();
     dbg_printf("==== send: pick (GPU screens) ====");
     if (!prepareData() || !bankLoad())
@@ -3389,12 +3414,11 @@ extern "C" int storage_games_scan(storage_game_info* out, int max, char* why, in
     resolveMoves(g_games); // v0.86 (finding 6): moves cut off earlier are settled at every games scan (start-up too)
     g_gameEntered.assign(g_games.size(), false);
     dbg_flush(LOG_PATH);
-    int n = 0;
+    g_gamesInfo.clear();
+    g_gamesInfo.reserve(g_games.size());
     for (FoundSave& f : g_games)
     {
-        if (n >= max)
-            break;
-        storage_game_info& g = out[n++];
+        storage_game_info g;
         memset(&g, 0, sizeof(g));
         g.title_id = f.titleId;
         copyStr(g.name, sizeof(g.name), f.choice >= 0 ? std::string(kVersions[f.choice].label)
@@ -3423,7 +3447,13 @@ extern "C" int storage_games_scan(storage_game_info* out, int max, char* why, in
         if (!known)
             g_progress.push_back({f.titleId, g.badges, g.hof});
         dbg_printf("storage: %s: %d badge(s), Hall of Fame %s", g.name, g.badges, g.hof ? "yes" : "no");
+        g_gamesInfo.push_back(g);
     }
+    g_gamesValid = true;
+    g_gbaGuard.reset(); // do not hold PxiFS0 while idle or during IR; gbavc::read/write reopen it if needed
+    int n = (out && max > 0) ? std::min((int)g_gamesInfo.size(), max) : 0;
+    for (int i = 0; i < n; i++)
+        out[i] = g_gamesInfo[i];
     return n;
 }
 
@@ -3527,6 +3557,8 @@ extern "C" int storage_pick_commit(int game, int box, int slot, char* msg, int m
     dbg_flush(LOG_PATH);
     if (!ok)
     {
+        // Keep g_games alive for the immediate box redraw after the message, but force a rescan on the next open.
+        g_gamesValid = false;
         setWhy(msg, msg_size, m);
         return 0;
     }
@@ -3741,6 +3773,7 @@ extern "C" int storage_deliver_catches(const unsigned char* entry, const storage
     auto shell = entryPkm(entry);
     std::vector<u8> origin(entry + BANK_ORIGIN, entry + BANK_ENTRY);
     GbaSessionGuard gba;
+    storage_games_release(); // free cached g_games before allocating new saves and before scanDsSaves() clears g_ds
     std::vector<FoundSave> saves = scanVcSaves();
     resolveMoves(saves); // v0.86 (finding 6): moves cut off earlier are settled before anything else
     FoundSave* fs = entrySave(saves, entry, tid);
@@ -3944,6 +3977,7 @@ extern "C" int storage_deliver_items(const unsigned char* entry, const storage_f
         return -2;
     }
     GbaSessionGuard gba;
+    storage_games_release(); // free cached g_games before allocating new saves and before scanDsSaves() clears g_ds
     std::vector<FoundSave> saves = scanVcSaves();
     resolveMoves(saves); // v0.86 (finding 6): moves cut off earlier are settled before anything else
     FoundSave* fs = entrySave(saves, entry, tid);

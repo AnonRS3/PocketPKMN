@@ -1452,8 +1452,12 @@ static int seen_on(const char *course, int species)
 // v0.37: the pick on GPU screens (source/ui_pick.c). Same steps as storage_pick_for_walk: the walker slot's
 // state first (walking -> refuse; a Pokemon waiting from a walk -> A send it again / X put it back), then game ->
 // box -> Pokemon -> confirm -> storage_pick_commit. Returns 1 when the walker slot holds the Pokemon to send.
+static int games_dirty; // (defined with its value further down)
+static void check_games_suspended(void);
+
 static int pick_for_walk(void)
 {
+	check_games_suspended();
 	ui_loading("Getting ready..."); // v0.43: no frozen screen while the slot and saves are read
 	int count = storage_walk_list(walk_items, MAX_WALK_ITEMS);
 	if (count < 0) {
@@ -3090,8 +3094,6 @@ static void do_sprites_view(void)
 
 // --- storage (source/storage.cpp, PKSM-Core) ------------------------------------------
 
-static int games_dirty; // (defined with its value further down)
-
 static void do_storage(void)
 {
 	ui_legacy_raw(1); // v0.44: this browser is laid out in console columns
@@ -3241,6 +3243,24 @@ static int last_slot_walk(char *since, size_t since_size, unsigned *watts, int *
 static ui_home_games home_games;
 static unsigned long long home_game_tid[UI_HOME_GAMES]; // v0.78: the title id of each name in home_games
 static int games_dirty = 1;
+static int games_suspended;
+static aptHookCookie games_apt_cookie;
+
+static void games_apt_hook(APT_HookType hook, void *param)
+{
+	(void)param;
+	if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP)
+		games_suspended = 1;
+}
+
+static void check_games_suspended(void)
+{
+	if (!games_suspended)
+		return;
+	games_suspended = 0;
+	storage_games_release();
+	games_dirty = 1;
+}
 
 // v0.78: a game's short name for the progress line ("Diamond" from "Pokemon Diamond - TRAINER"); "its game" if the
 // games list does not have it
@@ -3271,10 +3291,10 @@ static void games_scan(void)
 	for (int i = 0; i < home_games.n; i++)
 		ui_title_free(&home_games.icon[i]);
 	memset(&home_games, 0, sizeof(home_games));
-	ui_loading("Looking for your games\xE2\x80\xA6");
+	if (!storage_games_cached())
+		ui_loading("Looking for your games\xE2\x80\xA6");
 	char why[96] = "";
 	int n = storage_games_scan(info, 24, why, sizeof(why));
-	storage_games_release();
 	const char *bank_note = storage_take_bank_note(); // v0.50 (audit S2): the box was recovered at load
 	if (bank_note) {
 		clear_consoles();
@@ -3311,6 +3331,7 @@ static void home_build(void)
 	home_free();
 	memset(&home, 0, sizeof(home));
 	home_ready = 1;
+	check_games_suspended();
 	if (games_dirty)
 		games_scan();
 	home.games = &home_games;
@@ -3450,6 +3471,7 @@ static void developer_tools(void)
 
 static void games_rescan(void)
 {
+	storage_games_release();
 	games_dirty = 1;
 	games_scan(); // "Looking for your games..." then the Home games row is new
 }
@@ -3589,10 +3611,8 @@ static void home_loop(void)
 			dbg_printf("exit: close came on another screen - Home not rebuilt");
 			break;
 		}
-		// a send / walk end may have changed the saves (v0.51: not after the Walker list - walker tools never touch
-		// a game save, and the rescan made going back slow; Move Pokemon sets it itself)
-		if (k == UI_HOME_MAIN)
-			games_dirty = 1;
+		// Keep the cached game list across sends and walk ends; only explicit rescans, Move Pokemon,
+		// suspend/sleep, or a failed/direct scan invalidate it.
 		home_build(); // a flow may have changed the slot
 	}
 	home_free();
@@ -3636,6 +3656,7 @@ int main(void)
 	// v0.62: the DS game card save chip is reached through pxi:dev (lib/pksm-spi) - without it every SPI request
 	// failed with "invalid handle" (console test of v0.61). v0.63: opened only around each card access
 	// (storage.cpp PxiDevGuard), never held while the app sits suspended (removing the card then froze the console).
+	aptHook(&games_apt_cookie, games_apt_hook, NULL); // invalidate cached games after suspend/sleep
 	ensure_trainer();
 	pending_resume(1); // v0.70 (review finding 4): an earlier walk's catches / items whose game was not here
 	home_loop();
@@ -3644,6 +3665,7 @@ int main(void)
 	// shows the last step reached
 	dbg_printf("exit: home closed (close requested by the system: %s)", aptShouldClose() ? "yes" : "no");
 	log_checkpoint();
+	aptUnhook(&games_apt_cookie);
 	// v0.49: the Home games scan keeps the GBA save session (a PxiFS0 session taken from the system) open for the
 	// whole run; it is now closed before the app ends (suspected cause of the HOME -> Close hang)
 	storage_games_release();

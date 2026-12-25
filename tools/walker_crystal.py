@@ -10,7 +10,7 @@ Conversion:
   dark, black. Each colour maps by its brightness rank straight to the walker's 4
   shades (white 0, the lighter colour 1, the darker colour 2, black 3). Frames with
   more colours (a few) are grouped into those 4 levels by brightness.
-- Mirrored (walker sprites face right), full size, no scaling.
+- Unmirrored (stock walker sprites face left), full size, no scaling.
 - Both frames share one window, so the animation does not jump: centred; a
   Pokemon that fits stands on the bottom edge; a taller one (up to 56 rows) keeps
   the top (the face).
@@ -99,8 +99,7 @@ def crop_rows():
 
 
 def convert_one(frames, name=None):
-    from PIL import ImageOps
-    frames = [ImageOps.mirror(f.convert("RGBA")) for f in frames]
+    frames = [f.convert("RGBA") for f in frames]
     bbox = None
     for f in frames:
         b = f.getchannel("A").point(lambda a: 255 if a >= 128 else 0).getbbox()

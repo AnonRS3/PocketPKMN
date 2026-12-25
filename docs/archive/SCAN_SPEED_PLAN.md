@@ -1,5 +1,7 @@
 # Faster "Looking for your games" — plan and risks (2026-11-17)
 
+> **Archived:** This was one of the original creator's planning documents and has been archived in this fork.
+
 From the GitHub issue: "the wait times are too long, especially when it's in 'looking for games' … when you open
 the app, after receiving/sending a Pokémon, and then again after the whole process."
 

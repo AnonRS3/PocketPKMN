@@ -6,7 +6,7 @@ these?"; https://i.imgur.com/VKCdkx5.gif, credits in art_src/minisprites/CREDITS
 The sheet: 509x472 GIF, 2 frames (the 2 animation frames), background (218,229,214),
 16x16 sprites at x = 10 + 34*col, y = 37 + 25*row, 15 per row, dex = row*15+col+1.
 Conversion: background -> transparent; each Pokemon's colours by brightness rank onto
-the walker's 4 shades (as walker_crystal.py); mirrored (walker sprites face right);
+the walker's 4 shades (as walker_crystal.py); unmirrored (stock walker sprites face left);
 both frames share one window. Size: mode "1x" = real size, centred, standing on the
 bottom edge; mode "2x" = every pixel doubled, then into 32x24 (rows beyond 24: keep top).
 Output: <out>/NNN.small.bin (frame 1 + frame 2, 2 x 0xC0) + preview pages; cut sprites
@@ -52,9 +52,8 @@ def levels_for(pair):
 
 
 def to_small(pair, mode):
-    from PIL import ImageOps
     from collections import Counter
-    fr = [ImageOps.mirror(f) for f in pair]
+    fr = list(pair)
     bbox = None
     for f in fr:
         b = f.getchannel("A").getbbox()

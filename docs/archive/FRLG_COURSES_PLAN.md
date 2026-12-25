@@ -1,5 +1,7 @@
 # FireRed / LeafGreen courses - plan (2026-11-17)
 
+> **Archived:** This was one of the original creator's planning documents and has been archived in this fork. FRLG courses and catches are now implemented (`romfs/routes/frlg.txt`, `romfs/routes/catch_frlg.bin`, [docs/CATCHES_FRLG.md](../CATCHES_FRLG.md)).
+
 Owner: "After thats done can you add the frlg courses?". Nothing is built yet - this is what would change.
 
 ## Why this is bigger than ORAS

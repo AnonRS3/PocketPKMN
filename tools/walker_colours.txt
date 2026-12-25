@@ -4,8 +4,8 @@
 # detail rule leave it alone). From the user's review, 2026-11-14.
 
 # Patrat (user's own edit as the target, measured): the automatic look unchanged,
-# only the white gap left of the belly filled with the dark grey of the hips.
-504 fill 23 30 2
+# only the white gap right of the belly filled with the dark grey of the hips.
+504 fill 40 30 2
 
 # Pansage: green hair darker than the face
 511 18a452 2
@@ -91,17 +91,17 @@
 # ---- Review 5 (user's notes in RESUME.md "Review 5") ----
 # Pignite: "small stray white specks - make them dark grey, same with the bottom of
 # the arms" (the white is also its eye colour, so by area: around each arm)
-499 paint 12 11 23 24 2
-499 paint 50 10 61 24 2
+499 paint 40 11 51 24 2
+499 paint 2 10 13 24 2
 # Serperior: "move over and erase the tail" (shift in walker_crops.txt)
-497 erase 50 0 63 47
-497 erase 42 30 63 47
-# Sigilyph: stray pixel (bottom-left corner)
-561 erase 0 40 8 47
-# Beartic: stray pixel (cut-off bit at the left edge)
-614 erase 0 12 3 24
-# Aurorus: stray pixels to the left
-699 erase 0 0 4 47
+497 erase 0 0 13 47
+497 erase 0 30 21 47
+# Sigilyph: stray pixel (bottom-right corner)
+561 erase 55 40 63 47
+# Beartic: stray pixel (cut-off bit at the right edge)
+614 erase 60 12 63 24
+# Aurorus: stray pixels to the right
+699 erase 59 0 63 47
 # Pyukumuku: review 6 "change its colours back" - the shades it had in the reviewed
 # version (when its source was still the whole Smogon sheet), read back from out_v1.
 771 404040 2

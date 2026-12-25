@@ -1,4 +1,6 @@
-# GPU UI plan (v0.32 onward) - PROPOSED 2026-11-15, waiting for the user's OK
+# GPU UI plan (v0.32 onward) - 2026-11-15
+
+> **Archived:** This was one of the original creator's planning documents and has been archived in this fork. The GPU UI is now implemented under `source/ui_*.c` (rather than the originally proposed `ui_draw.c` / `ui_screens.c` / `ui_text.c` / `include/ui_config.h`).
 
 Spec = tools/ui_mockups.py (colours, sizes, positions; mockups are 2x, the app draws at 1x).
 Nothing here changes pw_proto, ir_raw, storage.cpp behaviour, walk_poke, walk_compose or gamematch.

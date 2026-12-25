@@ -2,13 +2,13 @@
 # "dex dx dy" (large picture) / "dex small dx dy" (small): the window moves dx right
 # and dy down, so the Pokemon moves LEFT / UP in its picture. Review 5, 2026-11-14.
 # Serperior: "move over" (and its tail is erased, walker_colours.txt)
-497 -8 0
+497 8 0
 # Crustle: "cant see crustle's face" - window down to the face
 558 0 15
 # Reuniclus: "can be centered better" - face to the middle
-579 -16 0
+579 16 0
 # Ferrothorn: "face is not centered"
-598 -2 18
+598 2 18
 # Chandelure: "can be raised a little"
 609 0 8
 # Aurorus: "can be raised a little"
@@ -18,4 +18,4 @@
 # (Gen 3 set crops moved to tools/walker_gen3_heads.txt, 2026-11-16: the Gen 3 set has its own settings)
 # Alomomola (2026-11-15, colour fix only): keep the reviewed window, 16 rows above today's default
 594 0 18     # user: "can we move Alolamola higher on both frames", "a bit higher" (8 -> 12), "12 rows higher" (-> 24), "6 rows down" (-> 18) (the earlier -16 was clamped = no effect)
-563 -16 0    # Cofagrigus (2026-11-15: "needs to be centered better"): coffin in the middle, was at the left edge
+563 16 0    # Cofagrigus (2026-11-15: "needs to be centered better"): coffin in the middle, was at the right edge

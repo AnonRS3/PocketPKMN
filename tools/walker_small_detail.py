@@ -31,8 +31,7 @@ def lost_pairs(frame_rgba, shades, x0, y0):
 
 
 def window(frames, num):
-    from PIL import ImageOps
-    fr = [ImageOps.mirror(f) for f in frames]
+    fr = list(frames)
     bbox = None
     for f in fr:
         b = f.getchannel("A").point(lambda a: 255 if a >= 128 else 0).getbbox()
@@ -40,7 +39,7 @@ def window(frames, num):
             bbox = b if not bbox else (min(bbox[0], b[0]), min(bbox[1], b[1]), max(bbox[2], b[2]), max(bbox[3], b[3]))
     fr = [f.crop(bbox) for f in fr]
     sw, sh = fr[0].size
-    x0 = -(32 - sw) // 2 if sw <= 32 else sw - 32
+    x0 = -(32 - sw) // 2 if sw <= 32 else 0
     y0 = -(24 - sh) if sh <= 24 else 0
     dx, dy = ws.crop_override(num, 32)
     x0 = min(max(x0 + dx, 0), sw - 32) if sw > 32 else x0 + dx

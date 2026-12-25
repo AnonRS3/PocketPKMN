@@ -1,4 +1,6 @@
-# Audit fix plan (v0.50) - for the owner's OK before any code is written
+# Audit fix plan (v0.50)
+
+> **Archived:** This was one of the original creator's planning documents and has been archived in this fork. The referenced `AUDIT_REPORT.md` and `art_src/` source files are not in this repository; the committed credit/license copies live at [docs/credits_smogon.csv](../credits_smogon.csv) and [docs/LICENSE_pokesprite.md](../LICENSE_pokesprite.md).
 
 Source: AUDIT_REPORT.md (2026-11-15). These change storage / save-writing / walk flows, so per the brief they are
 shown first. Nothing below is written yet. Each item: what changes, what the user sees, what is NOT changed.

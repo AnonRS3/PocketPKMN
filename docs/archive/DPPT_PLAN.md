@@ -1,4 +1,6 @@
-# Diamond / Pearl / Platinum - plan (prepared 2026-11-15, not started)
+# Diamond / Pearl / Platinum - plan (prepared 2026-11-15)
+
+> **Archived:** This was one of the original creator's planning documents and has been archived in this fork. DPPt courses and catches are now implemented (`romfs/routes/dppt.txt`, `romfs/routes/catch_dppt.bin`, [docs/CATCHES_DPPT.md](../CATCHES_DPPT.md)).
 
 User: "Im ready to prepare implementing DPPt" + "I'd like us to ensure that saves from twilight menu can be read and
 show up different from cartridges". Source of truth for the courses: `walker courses/DPt Pokewalker Courses.xlsx`

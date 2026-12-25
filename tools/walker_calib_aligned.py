@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pixel-aligned calibration against the stock Pokewalker art.
 For every HGSS front sprite / stock walker sprite pair in <walker_ref>:
-  - the HGSS sprite (first frame, mirrored, cropped) is slid over the 64x48 stock
+  - the HGSS sprite (first frame, cropped) is slid over the 64x48 stock
     sprite until its silhouette edge lands on the most stock black pixels;
   - for every interior pixel (not on the silhouette edge) the source colour and the
     stock shade are recorded.
@@ -24,7 +24,7 @@ def lstar(rgb):
 
 
 def load_pairs(ref):
-    from PIL import Image, ImageOps
+    from PIL import Image
     lv = {255: 0, 168: 1, 80: 2, 0: 3}
     pairs = []
     for hg in sorted(glob.glob(os.path.join(ref, "Spr_4h_*.png"))):
@@ -34,7 +34,7 @@ def load_pairs(ref):
             continue
         try:
             st = Image.open(pws[0]).convert("L")
-            src = ImageOps.mirror(ws.first_frame(hg))
+            src = ws.first_frame(hg)
         except Exception:
             continue
         if st.size != (64, 48):

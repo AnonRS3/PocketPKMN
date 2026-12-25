@@ -8,7 +8,7 @@ rows). Same sources and rules as the other Gen 7 Pokemon:
   walker_alola.py fetch <dir>           -> <dir>/sheet.csv, large/NNN.png, small/NNN.png, credits.csv
   walker_alola.py convert <dir> <out>   -> <out>/NNN_alola.bin (0x780: small f1, f2, large f1, f2)
                                            + preview.png
-Face points for big sprites: tools/walker_alola_heads.txt ("dex x y" in the mirrored,
+Face points for big sprites: tools/walker_alola_heads.txt ("dex x y" in the
 trimmed picture, like walker_heads.txt); window shifts: walker_alola_crops.txt
 ("dex dx dy" / "dex small dx dy"). Kept apart from the Gen 1/2 files with the same
 numbers."""

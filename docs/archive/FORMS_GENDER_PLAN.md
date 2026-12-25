@@ -1,5 +1,7 @@
 # Walker sprites: forms and female versions - plan (2026-11-17)
 
+> **Archived:** This was one of the original creator's planning documents and has been archived in this fork. The proposed `romfs/sprites/hgss_forms/` and `romfs/sprites/hgss_female/` folders do not exist in this repository; shipped form sprites live under `romfs/sprites/forms/`.
+
 Owner: "work out how to get gender differences and forms to display ... in the base pokewalker deoxys shows its
 different forms ... and so does giratina". READ-ONLY study: no app code changed. Nothing is built until the owner
 says so, and not while another session is editing the same files (see "Files" at the end).

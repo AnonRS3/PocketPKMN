@@ -792,7 +792,77 @@ namespace
         }
     }
 
-    // Look through installed SD/game card titles for Pokemon saves PKSM-Core knows.
+    // Official 3DS Pokemon Title IDs (all regions):
+    // Gen 1/2 Virtual Console use /sav.dat; Gen 6/7 use /main.
+    struct OfficialTitle
+    {
+        u64 tid;
+        bool isMain; // false = VC /sav.dat (Gen 1/2), true = /main (Gen 6/7)
+    };
+    constexpr OfficialTitle kOfficialTitles[] = {
+        // Gen 1 Virtual Console (Red, Green, Blue, Yellow)
+        {0x0004000000170C00ULL, false}, // Red (JPN)
+        {0x0004000000170D00ULL, false}, // Green (JPN)
+        {0x0004000000170E00ULL, false}, // Blue (JPN)
+        {0x0004000000170F00ULL, false}, // Yellow (JPN)
+        {0x0004000000171000ULL, false}, // Red (ENG)
+        {0x0004000000171100ULL, false}, // Blue (ENG)
+        {0x0004000000171200ULL, false}, // Yellow (ENG)
+        {0x0004000000171300ULL, false}, // Red (DEU)
+        {0x0004000000171400ULL, false}, // Blue (DEU)
+        {0x0004000000171500ULL, false}, // Yellow (DEU)
+        {0x0004000000171600ULL, false}, // Red (FRE)
+        {0x0004000000171700ULL, false}, // Blue (FRE)
+        {0x0004000000171800ULL, false}, // Yellow (FRE)
+        {0x0004000000171900ULL, false}, // Red (SPA)
+        {0x0004000000171A00ULL, false}, // Blue (SPA)
+        {0x0004000000171B00ULL, false}, // Yellow (SPA)
+        {0x0004000000171C00ULL, false}, // Red (ITA)
+        {0x0004000000171D00ULL, false}, // Blue (ITA)
+        {0x0004000000171E00ULL, false}, // Yellow (ITA)
+        // Gen 2 Virtual Console (Gold, Silver, Crystal)
+        {0x0004000000172300ULL, false}, // Gold (JPN)
+        {0x0004000000172400ULL, false}, // Silver (JPN)
+        {0x0004000000172500ULL, false}, // Crystal (JPN)
+        {0x0004000000172600ULL, false}, // Gold (ENG)
+        {0x0004000000172700ULL, false}, // Silver (ENG)
+        {0x0004000000172800ULL, false}, // Crystal (ENG)
+        {0x0004000000172900ULL, false}, // Gold (DEU)
+        {0x0004000000172A00ULL, false}, // Silver (DEU)
+        {0x0004000000172B00ULL, false}, // Crystal (DEU)
+        {0x0004000000172C00ULL, false}, // Gold (FRE)
+        {0x0004000000172D00ULL, false}, // Silver (FRE)
+        {0x0004000000172E00ULL, false}, // Crystal (FRE)
+        {0x0004000000172F00ULL, false}, // Gold (SPA)
+        {0x0004000000173000ULL, false}, // Silver (SPA)
+        {0x0004000000173100ULL, false}, // Crystal (SPA)
+        {0x0004000000173200ULL, false}, // Gold (ITA)
+        {0x0004000000173300ULL, false}, // Silver (ITA)
+        {0x0004000000173400ULL, false}, // Crystal (ITA)
+        {0x0004000000173500ULL, false}, // Gold (KOR)
+        {0x0004000000173600ULL, false}, // Silver (KOR)
+        // Gen 6 (X, Y, Omega Ruby, Alpha Sapphire)
+        {0x0004000000055D00ULL, true}, // X
+        {0x0004000000055E00ULL, true}, // Y
+        {0x000400000011C400ULL, true}, // Omega Ruby
+        {0x000400000011C500ULL, true}, // Alpha Sapphire
+        // Gen 7 (Sun, Moon, Ultra Sun, Ultra Moon)
+        {0x0004000000164800ULL, true}, // Sun
+        {0x0004000000175E00ULL, true}, // Moon
+        {0x00040000001B5000ULL, true}, // Ultra Sun
+        {0x00040000001B5100ULL, true}, // Ultra Moon
+    };
+
+    const OfficialTitle* findOfficialTitle(u64 tid)
+    {
+        for (const OfficialTitle& t : kOfficialTitles)
+            if (t.tid == tid)
+                return &t;
+        return nullptr;
+    }
+
+    // Look through official SD/game card Pokemon titles (and SD titles for Gen 3 GBA VC injects,
+    // which have arbitrary Title IDs).
     // When onlyTid != 0, reads only that title (both SD and game card copies) and skips DS scanning unless onlyTid is
     // a DS title (in which case only DS scanning runs, because TWiLight Menu paths are stored as a hash in the ID).
     std::vector<FoundSave> scanVcSaves(u64 onlyTid = 0)
@@ -803,132 +873,210 @@ namespace
             scanDsSaves(found);
             return found;
         }
-        Result r = amInit();
-        if (R_FAILED(r))
-        {
-            dbg_printf("storage: amInit -> %08lx", (unsigned long)r);
-            return found;
-        }
-        // Installed titles, then a 3DS game card if one is in (Gen 6/7 cartridges).
-        std::vector<std::pair<u64, FS_MediaType>> titles;
-        for (FS_MediaType media : {MEDIATYPE_SD, MEDIATYPE_GAME_CARD})
-        {
-            if (media == MEDIATYPE_GAME_CARD)
-            {
-                FS_CardType type;
-                bool inserted = false;
-                if (R_FAILED(FSUSER_CardSlotIsInserted(&inserted)) || !inserted ||
-                    R_FAILED(FSUSER_GetCardType(&type)) || type != CARD_CTR)
-                {
-                    dbg_printf("storage: no 3DS game card in the slot");
-                    continue;
-                }
-            }
-            u32 count = 0;
-            AM_GetTitleCount(media, &count);
-            std::vector<u64> ids(count);
-            u32 read = 0;
-            if (count)
-                AM_GetTitleList(&read, media, count, ids.data());
-            dbg_printf("storage: %lu %s title(s)", (unsigned long)read, media == MEDIATYPE_SD ? "SD" : "game card");
-            for (u32 i = 0; i < read; i++)
-                titles.push_back({ids[i], media});
-        }
-        amExit();
 
-        for (auto [tid, media] : titles)
+        // Candidate list: {tid, media, mode} where mode: 0 = /sav.dat, 1 = /main, 2 = GBA VC inject.
+        struct Candidate
         {
-            if ((tid >> 32) != 0x00040000) // applications only
-                continue;
-            if (onlyTid && tid != onlyTid)
-                continue;
-            std::shared_ptr<u8[]> data;
-            u32 length = 0;
-            Result why = 0;
-            FoundSave f;
-            f.media = media;
-            if (media == MEDIATYPE_SD && readUserSave(tid, media, "/sav.dat", data, length, why))
+            u64 tid;
+            FS_MediaType media;
+            int mode;
+        };
+        std::vector<Candidate> candidates;
+
+        // 1. Official Gen 1/2/6/7 titles on SD (never enumerate unrelated apps for /sav.dat or /main).
+        if (onlyTid)
+        {
+            if (const OfficialTitle* t = findOfficialTitle(onlyTid))
+                candidates.push_back({t->tid, MEDIATYPE_SD, t->isMain ? 1 : 0});
+            else if ((onlyTid >> 32) == 0x00040000)
+                candidates.push_back({onlyTid, MEDIATYPE_SD, 2});
+        }
+        else
+        {
+            for (const OfficialTitle& t : kOfficialTitles)
+                candidates.push_back({t.tid, MEDIATYPE_SD, t.isMain ? 1 : 0});
+        }
+
+        // 2. Inserted CTR game card (Gen 6/7) and SD title enumeration (for Gen 3 GBA VC injects only).
+        bool cardInserted = false;
+        FS_CardType cardType;
+        if (R_SUCCEEDED(FSUSER_CardSlotIsInserted(&cardInserted)) && cardInserted &&
+            R_SUCCEEDED(FSUSER_GetCardType(&cardType)) && cardType == CARD_CTR)
+        {
+            // Keep cardInserted true for CTR card check below.
+        }
+        else
+        {
+            cardInserted = false;
+            dbg_printf("storage: no 3DS game card in the slot");
+        }
+
+        if (cardInserted || !onlyTid)
+        {
+            Result r = amInit();
+            if (R_FAILED(r))
             {
-                f.original.assign(data.get(), data.get() + length);
-            }
-            else if (readUserSave(tid, media, "/main", data, length, why))
-            {
-                // A 3DS game's save of the size of a Gen 6/7 one.
-                f.path = "/main";
-                f.original.assign(data.get(), data.get() + length);
-            }
-            else if (media != MEDIATYPE_SD)
-            {
-                continue;
+                dbg_printf("storage: amInit -> %08lx", (unsigned long)r);
             }
             else
             {
-                // No Game Boy save: a GBA Virtual Console title (inject)?
-                std::vector<u8> file;
-                walkerbox::gbavc::Pick pick;
-                std::string gwhy;
-                if (!walkerbox::gbavc::read(tid, file, pick, gwhy))
+                if (cardInserted)
                 {
-                    if (gwhy.rfind("open ", 0) != 0) // titles without a GBA save fail at "open ..."; stay quiet
-                        dbg_printf("storage: %016llx: GBA save not usable: %s", (unsigned long long)tid, gwhy.c_str());
-                    continue;
+                    u32 count = 0;
+                    Result rc = AM_GetTitleCount(MEDIATYPE_GAME_CARD, &count);
+                    if (R_SUCCEEDED(rc) && count > 0)
+                    {
+                        std::vector<u64> ids(count);
+                        u32 read = 0;
+                        Result rl = AM_GetTitleList(&read, MEDIATYPE_GAME_CARD, count, ids.data());
+                        if (R_SUCCEEDED(rl))
+                        {
+                            dbg_printf("storage: %lu game card title(s)", (unsigned long)read);
+                            for (u32 i = 0; i < read; i++)
+                            {
+                                u64 tid = ids[i];
+                                if ((tid >> 32) != 0x00040000 || (onlyTid && tid != onlyTid))
+                                    continue;
+                                const OfficialTitle* t = findOfficialTitle(tid);
+                                if (t && t->isMain)
+                                    candidates.push_back({tid, MEDIATYPE_GAME_CARD, 1});
+                            }
+                        }
+                        else
+                        {
+                            dbg_printf("storage: AM_GetTitleList(GAME_CARD) -> %08lx", (unsigned long)rl);
+                        }
+                    }
+                    else if (R_FAILED(rc))
+                    {
+                        dbg_printf("storage: AM_GetTitleCount(GAME_CARD) -> %08lx", (unsigned long)rc);
+                    }
                 }
-                dbg_printf("storage: %016llx: GBA save, %lu-byte file, using slot %d (%s), %lu-byte save",
-                    (unsigned long long)tid, (unsigned long)file.size(), pick.slot, gwhy.c_str(),
-                    (unsigned long)pick.saveSize);
-                length = pick.saveSize;
-                data   = std::shared_ptr<u8[]>(new u8[length]);
-                memcpy(data.get(), file.data() + pick.saveOfs, length);
-                f.gba      = true;
-                f.gbaPick  = pick;
-                f.original = file;
-                f.gbaFile  = std::move(file);
+                if (!onlyTid)
+                {
+                    u32 count = 0;
+                    Result rc = AM_GetTitleCount(MEDIATYPE_SD, &count);
+                    if (R_SUCCEEDED(rc) && count > 0)
+                    {
+                        std::vector<u64> ids(count);
+                        u32 read = 0;
+                        Result rl = AM_GetTitleList(&read, MEDIATYPE_SD, count, ids.data());
+                        if (R_SUCCEEDED(rl))
+                        {
+                            dbg_printf("storage: %lu SD title(s) (GBA VC scan)", (unsigned long)read);
+                            for (u32 i = 0; i < read; i++)
+                            {
+                                u64 tid = ids[i];
+                                if ((tid >> 32) != 0x00040000 || findOfficialTitle(tid))
+                                    continue;
+                                candidates.push_back({tid, MEDIATYPE_SD, 2});
+                            }
+                        }
+                        else
+                        {
+                            dbg_printf("storage: AM_GetTitleList(SD) -> %08lx", (unsigned long)rl);
+                        }
+                    }
+                    else if (R_FAILED(rc))
+                    {
+                        dbg_printf("storage: AM_GetTitleCount(SD) -> %08lx", (unsigned long)rc);
+                    }
+                }
+                amExit();
             }
-            std::unique_ptr<pksm::Sav> sav;
+        }
+
+        for (const Candidate& c : candidates)
+        {
+            const u64 tid            = c.tid;
+            const FS_MediaType media = c.media;
             try
             {
-                sav = pksm::Sav::getSave(data, length);
+                std::shared_ptr<u8[]> data;
+                u32 length = 0;
+                Result why = 0;
+                FoundSave f;
+                f.media = media;
+                if (c.mode == 0)
+                {
+                    if (!readUserSave(tid, media, "/sav.dat", data, length, why))
+                        continue;
+                    f.original.assign(data.get(), data.get() + length);
+                }
+                else if (c.mode == 1)
+                {
+                    if (!readUserSave(tid, media, "/main", data, length, why))
+                        continue;
+                    f.path = "/main";
+                    f.original.assign(data.get(), data.get() + length);
+                }
+                else
+                {
+                    // GBA Virtual Console title (inject).
+                    std::vector<u8> file;
+                    walkerbox::gbavc::Pick pick;
+                    std::string gwhy;
+                    if (!walkerbox::gbavc::read(tid, file, pick, gwhy))
+                    {
+                        if (gwhy.rfind("open ", 0) != 0) // titles without a GBA save fail at "open ..."; stay quiet
+                            dbg_printf("storage: %016llx: GBA save not usable: %s", (unsigned long long)tid, gwhy.c_str());
+                        continue;
+                    }
+                    dbg_printf("storage: %016llx: GBA save, %lu-byte file, using slot %d (%s), %lu-byte save",
+                        (unsigned long long)tid, (unsigned long)file.size(), pick.slot, gwhy.c_str(),
+                        (unsigned long)pick.saveSize);
+                    length = pick.saveSize;
+                    data   = std::shared_ptr<u8[]>(new u8[length]);
+                    memcpy(data.get(), file.data() + pick.saveOfs, length);
+                    f.gba      = true;
+                    f.gbaPick  = pick;
+                    f.original = file;
+                    f.gbaFile  = std::move(file);
+                }
+                std::unique_ptr<pksm::Sav> sav = pksm::Sav::getSave(data, length);
+                using G                        = pksm::Generation;
+                bool main                      = !strcmp(f.path, "/main");
+                bool wanted                    = sav && (f.gba ? sav->generation() == G::THREE
+                                                         : main ? (sav->generation() == G::SIX || sav->generation() == G::SEVEN)
+                                                                : (sav->generation() == G::ONE || sav->generation() == G::TWO));
+                if (!wanted)
+                {
+                    if (!main) // other 3DS games have a /main too; only Game Boy / GBA misses are worth a line
+                        dbg_printf("storage: %016llx: %lu-byte %s is not a Gen %s Pokemon save", (unsigned long long)tid,
+                            (unsigned long)length, f.gba ? "GBA save" : "/sav.dat", f.gba ? "3" : "1/2");
+                    continue;
+                }
+                if (!f.gba)
+                    f.onCard = f.original; // v0.89 (G1): the save as read (GBA: its container, gbaFile)
+                std::string name = titleName(tid, media);
+                fixVersion(*sav, name);
+                f.titleId = tid;
+                f.length  = length;
+                f.data    = data;
+                f.name    = name;
+                f.sav     = std::move(sav);
+                applyVersionChoice(f, loadVersionChoice(tid));
+                if (f.gba) // v0.94: FireRed / LeafGreen get the FRLG courses (routes.c)
+                {
+                    const char* v = gen3Version(f);
+                    routes_note_gen3(tid, v);
+                    if (v)
+                        dbg_printf("storage: %016llx: Gen 3 save taken as %s (title name \"%s\")", (unsigned long long)tid,
+                            !strcmp(v, "lg") ? "LeafGreen" : !strcmp(v, "fr") ? "FireRed" : !strcmp(v, "e") ? "Emerald"
+                            : !strcmp(v, "r") ? "Ruby" : "Sapphire", name.c_str()); // v0.97: + Ruby / Sapphire / Emerald
+                }
+                int boxes = f.sav->maxBoxes();
+                dbg_printf("storage: %016llx%s: %s, %lu bytes, %d boxes of %d", (unsigned long long)tid,
+                    media == MEDIATYPE_SD ? "" : " (game card)", f.label.c_str(), (unsigned long)length, boxes,
+                    boxes ? f.sav->maxSlot() / boxes : 0);
+                found.push_back(std::move(f));
             }
             catch (...)
             {
-                sav = nullptr;
-            }
-            using G     = pksm::Generation;
-            bool main   = !strcmp(f.path, "/main");
-            bool wanted = sav && (f.gba ? sav->generation() == G::THREE
-                                  : main ? (sav->generation() == G::SIX || sav->generation() == G::SEVEN)
-                                         : (sav->generation() == G::ONE || sav->generation() == G::TWO));
-            if (!wanted)
-            {
-                if (!main) // other 3DS games have a /main too; only Game Boy / GBA misses are worth a line
-                    dbg_printf("storage: %016llx: %lu-byte %s is not a Gen %s Pokemon save", (unsigned long long)tid,
-                        (unsigned long)length, f.gba ? "GBA save" : "/sav.dat", f.gba ? "3" : "1/2");
+                dbg_printf("storage: %016llx: skipped due to exception while reading/parsing save",
+                    (unsigned long long)tid);
                 continue;
             }
-            if (!f.gba)
-                f.onCard = f.original; // v0.89 (G1): the save as read (GBA: its container, gbaFile)
-            std::string name = titleName(tid, media);
-            fixVersion(*sav, name);
-            f.titleId = tid;
-            f.length  = length;
-            f.data    = data;
-            f.name    = name;
-            f.sav     = std::move(sav);
-            applyVersionChoice(f, loadVersionChoice(tid));
-            if (f.gba) // v0.94: FireRed / LeafGreen get the FRLG courses (routes.c)
-            {
-                const char* v = gen3Version(f);
-                routes_note_gen3(tid, v);
-                if (v)
-                    dbg_printf("storage: %016llx: Gen 3 save taken as %s (title name \"%s\")", (unsigned long long)tid,
-                        !strcmp(v, "lg") ? "LeafGreen" : !strcmp(v, "fr") ? "FireRed" : !strcmp(v, "e") ? "Emerald"
-                        : !strcmp(v, "r") ? "Ruby" : "Sapphire", name.c_str()); // v0.97: + Ruby / Sapphire / Emerald
-            }
-            int boxes = f.sav->maxBoxes();
-            dbg_printf("storage: %016llx%s: %s, %lu bytes, %d boxes of %d", (unsigned long long)tid,
-                media == MEDIATYPE_SD ? "" : " (game card)", f.label.c_str(), (unsigned long)length, boxes,
-                boxes ? f.sav->maxSlot() / boxes : 0);
-            found.push_back(std::move(f));
         }
         if (!onlyTid)
             scanDsSaves(found); // v0.61
@@ -3426,39 +3574,53 @@ extern "C" int storage_games_scan(storage_game_info* out, int max, char* why, in
     dbg_flush(LOG_PATH);
     g_gamesInfo.clear();
     g_gamesInfo.reserve(g_games.size());
+    std::vector<FoundSave> kept;
+    kept.reserve(g_games.size());
     for (FoundSave& f : g_games)
     {
-        storage_game_info g;
-        memset(&g, 0, sizeof(g));
-        g.title_id = f.titleId;
-        copyStr(g.name, sizeof(g.name), f.choice >= 0 ? std::string(kVersions[f.choice].label)
-                                        : !f.name.empty() ? f.name
-                                                          : i18n::game(pksm::Language::ENG, f.sav->version()));
-        copyStr(g.trainer, sizeof(g.trainer), f.sav->otName());
-        g.tid        = f.sav->displayTID();
-        g.gen        = genOf(*f.sav);
-        g.kind       = f.gba ? 2 : f.media == MEDIATYPE_GAME_CARD ? 1 : 0;
-        if (isDsTid(f.titleId) && g_ds.count(f.titleId) && g_ds[f.titleId].kind == 2)
-            g.kind = 3; // v0.61: TWiLight Menu save on the SD card
-        g.has_routes = routes_file_for(f.titleId, g.gen, nullptr) != nullptr; // v0.41: a route file for this game
-        g.boxes      = f.sav->maxBoxes();
-        g.per_box    = g.boxes ? f.sav->maxSlot() / g.boxes : 0;
-        // v0.52: progress for the course unlocks (badges: PKSM-Core; Gen 2 counts Johto + Kanto badges)
-        g.badges = g.gen == 7 ? trialsOf(f) : f.sav->badges(); // Gen 7: island trials done
-        g.hof    = hallOfFameOf(f);
-        bool known = false;
-        for (Progress& p : g_progress)
-            if (p.tid == f.titleId)
-            {
-                p.badges = g.badges;
-                p.hof    = g.hof;
-                known    = true;
-            }
-        if (!known)
-            g_progress.push_back({f.titleId, g.badges, g.hof});
-        dbg_printf("storage: %s: %d badge(s), Hall of Fame %s", g.name, g.badges, g.hof ? "yes" : "no");
-        g_gamesInfo.push_back(g);
+        try
+        {
+            storage_game_info g;
+            memset(&g, 0, sizeof(g));
+            g.title_id = f.titleId;
+            copyStr(g.name, sizeof(g.name), f.choice >= 0 ? std::string(kVersions[f.choice].label)
+                                            : !f.name.empty() ? f.name
+                                                              : i18n::game(pksm::Language::ENG, f.sav->version()));
+            copyStr(g.trainer, sizeof(g.trainer), f.sav->otName());
+            g.tid        = f.sav->displayTID();
+            g.gen        = genOf(*f.sav);
+            g.kind       = f.gba ? 2 : f.media == MEDIATYPE_GAME_CARD ? 1 : 0;
+            if (isDsTid(f.titleId) && g_ds.count(f.titleId) && g_ds[f.titleId].kind == 2)
+                g.kind = 3; // v0.61: TWiLight Menu save on the SD card
+            g.has_routes = routes_file_for(f.titleId, g.gen, nullptr) != nullptr; // v0.41: a route file for this game
+            g.boxes      = f.sav->maxBoxes();
+            g.per_box    = g.boxes ? f.sav->maxSlot() / g.boxes : 0;
+            // v0.52: progress for the course unlocks (badges: PKSM-Core; Gen 2 counts Johto + Kanto badges)
+            g.badges = g.gen == 7 ? trialsOf(f) : f.sav->badges(); // Gen 7: island trials done
+            g.hof    = hallOfFameOf(f);
+            bool known = false;
+            for (Progress& p : g_progress)
+                if (p.tid == f.titleId)
+                {
+                    p.badges = g.badges;
+                    p.hof    = g.hof;
+                    known    = true;
+                }
+            if (!known)
+                g_progress.push_back({f.titleId, g.badges, g.hof});
+            dbg_printf("storage: %s: %d badge(s), Hall of Fame %s", g.name, g.badges, g.hof ? "yes" : "no");
+            g_gamesInfo.push_back(g);
+            kept.push_back(std::move(f));
+        }
+        catch (...)
+        {
+            dbg_printf("storage: %016llx: skipped due to exception while reading metadata",
+                (unsigned long long)f.titleId);
+            continue;
+        }
     }
+    g_games = std::move(kept);
+    g_gameEntered.assign(g_games.size(), false);
     g_gamesValid = true;
     g_gbaGuard.reset(); // do not hold PxiFS0 while idle or during IR; gbavc::read/write reopen it if needed
     int n = (out && max > 0) ? std::min((int)g_gamesInfo.size(), max) : 0;

@@ -20,11 +20,6 @@ void storage_browse(PrintConsole *top, PrintConsole *bottom);
 #define STORAGE_WALK_BOX  0
 #define STORAGE_WALK_SLOT 0
 
-// Choose a game (a game with no routes shows "Not yet compatible") and a Pokemon in its boxes; it moves into
-// the walker slot with the same safety steps as Storage (game backup first, safety check, bank written and read
-// back before the game). Returns 1 when the walker slot holds the Pokemon to send, 0 if cancelled/refused.
-int storage_pick_for_walk(PrintConsole *top, PrintConsole *bottom);
-
 // After a walk: move the Pokemon in the walker slot back into the game it came from (its origin record), first
 // free box slot from box 1. Returns 1 = back in its game, 0 = it waits in the slot (game not on this 3DS, every box
 // full, no origin record), -1 = error; msg says which.

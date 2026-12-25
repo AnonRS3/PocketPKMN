@@ -3467,16 +3467,6 @@ extern "C" int storage_walk_return(int box, int slot, unsigned long fingerprint,
 
 namespace
 {
-    // Test Path is offered for every game until real routes exist (XY routes: the user's workbook, questions
-    // open). With this off, games without routes get "Not yet compatible".
-    constexpr bool kTestPathForAllGames = true;
-
-    bool gameHasRoutes(const FoundSave& f)
-    {
-        (void)f;
-        return kTestPathForAllGames;
-    }
-
     // The checks every move does first (as in editSave): the save layout is supported, Gen 2 moves are on,
     // and the untouched save is backed up.
     bool readyToMove(FoundSave& f, std::string& msg)
@@ -3500,93 +3490,10 @@ namespace
         return true;
     }
 
-    void showMessage(const std::string& title, const std::string& text)
-    {
-        consoleSelect(g_bottom);
-        consoleClear();
-        printf("%s\n\n%s\n\nA: OK\n", title.c_str(), text.c_str());
-        refresh();
-        dbg_printf("storage: shown: %s / %s", title.c_str(), text.c_str());
-        dbg_flush(LOG_PATH);
-        waitKeys(KEY_A | KEY_B);
-    }
-
     struct GbaSessionGuard
     {
         ~GbaSessionGuard() { walkerbox::gbavc::exit(); }
     };
-
-    // Box browser for choosing the Pokemon to walk. Returns true when it moved into the walker slot.
-    bool pickInGame(FoundSave& f)
-    {
-        if (!hasAnyBackup(f))
-        {
-            backupGameSave(f);
-            dbg_flush(LOG_PATH);
-        }
-        int boxes  = f.sav->maxBoxes();
-        int perBox = boxes ? f.sav->maxSlot() / boxes : 0;
-        int gbox = 0, cur = 0;
-        std::string msg;
-        for (;;)
-        {
-            pksm::Sav& sav = *f.sav;
-            int rows = (perBox + 1) / 2;
-            consoleSelect(g_top);
-            consoleClear();
-            printf("%s\nBox %d/%d: %s\n", consolePlain(f.label).c_str(), gbox + 1, boxes, sav.boxName((u8)gbox).c_str());
-            for (int row = 0; row < rows; row++)
-            {
-                int a = row, b = row + rows;
-                printf("%-25s", slotText(sav.pkm((u8)gbox, (u8)a).get(), a, cur == a).c_str());
-                if (b < perBox)
-                    printf("%s", slotText(sav.pkm((u8)gbox, (u8)b).get(), b, cur == b).c_str());
-                printf("\n");
-            }
-            consoleSelect(g_bottom);
-            consoleClear();
-            printf("SEND TO WALKER\nChoose the Pokemon for the walk.\n\nD-pad: move  L/R: box\nA: choose  B: back\n\n%s",
-                msg.c_str());
-            refresh();
-            msg.clear();
-            u32 k = waitKeys(KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT | KEY_L | KEY_R | KEY_A | KEY_B);
-            if (k & KEY_B)
-                return false;
-            if (k & KEY_DOWN)
-                cur = (cur % rows + 1 < rows && cur + 1 < perBox) ? cur + 1 : cur - cur % rows;
-            if (k & KEY_UP)
-                cur = (cur % rows > 0) ? cur - 1 : std::min(perBox - 1, cur - cur % rows + rows - 1);
-            if (k & (KEY_LEFT | KEY_RIGHT))
-                cur = cur < rows ? std::min(perBox - 1, cur + rows) : cur - rows;
-            if ((k & KEY_R) && boxes)
-                gbox = (gbox + 1) % boxes;
-            if ((k & KEY_L) && boxes)
-                gbox = (gbox + boxes - 1) % boxes;
-            if (!(k & KEY_A))
-                continue;
-            auto pk = sav.pkm((u8)gbox, (u8)cur);
-            if (!pk || pk->species() == pksm::Species::None)
-            {
-                msg = "That slot is empty.";
-                continue;
-            }
-            if (pk->egg())
-            {
-                msg = "An egg cannot go for a walk.";
-                continue;
-            }
-            std::string name = describe(pk.get());
-            if (!askOnBottom("Send " + name + "\nfor a walk? It moves out of the\ngame into the walker slot and\n"
-                             "comes back after the walk."))
-                continue;
-            if (!readyToMove(f, msg))
-                continue;
-            bool ok = depositOne(f, gbox, cur, STORAGE_WALK_BOX, STORAGE_WALK_SLOT, msg);
-            dbg_flush(LOG_PATH);
-            if (ok)
-                return true;
-        }
-    }
 }
 
 extern "C" int storage_return_to_game(char* msg, int msg_size)
@@ -3673,91 +3580,6 @@ extern "C" int storage_return_to_game(char* msg, int msg_size)
     setWhy(msg, msg_size, std::string("Its game (") + t + ")\nis not on this 3DS (cartridge out?).\nIt waits in the "
                                                           "walker slot.");
     return 0;
-}
-
-extern "C" int storage_pick_for_walk(PrintConsole* top, PrintConsole* bottom)
-{
-    g_top    = top;
-    g_bottom = bottom;
-    consoleSelect(g_top);
-    consoleClear();
-    printf("SEND TO WALKER\n\nLooking for Pokemon saves\n(Game Boy, GBA, 3DS)...\n");
-    refresh();
-    dbg_printf("==== send: pick ====");
-    GbaSessionGuard gba;
-    if (!prepareData() || !bankLoad())
-    {
-        showMessage("SEND TO WALKER", "Could not load the Pokemon data\n(romfs) or the bank. See the log.");
-        return 0;
-    }
-    const int bb = STORAGE_WALK_BOX, bs = STORAGE_WALK_SLOT;
-    if (bankGen(bb, bs))
-    {
-        if (bankEntry(bb, bs)[1] & BANK_WALKING)
-        {
-            showMessage("SEND TO WALKER", "A Pokemon is already on a walk.\nEnd that walk first.");
-            return 0;
-        }
-        // A Pokemon waits in the slot (its game was not here at the last walk end): offer it again.
-        auto pk = bankPkm(bb, bs);
-        consoleSelect(g_top);
-        consoleClear();
-        printf("The walker slot holds\n%s\n(back from a walk; its game was not\nfound then).\n",
-            describe(pk.get()).c_str());
-        consoleSelect(g_bottom);
-        consoleClear();
-        printf("A: send it for another walk\nX: try to put it back in its game\nB: back\n");
-        refresh();
-        u32 k = waitKeys(KEY_A | KEY_X | KEY_B);
-        if (k & KEY_A)
-            return 1;
-        if (k & KEY_X)
-        {
-            char m[160];
-            storage_return_to_game(m, sizeof(m));
-            showMessage("PUT IT BACK", m);
-        }
-        return 0;
-    }
-    storage_games_release(); // free cached g_games before allocating new saves and before scanDsSaves() clears g_ds
-    std::vector<FoundSave> saves = scanVcSaves();
-    resolveMoves(saves); // v0.86 (finding 6): moves cut off earlier are settled before anything else
-    dbg_flush(LOG_PATH);
-    if (saves.empty())
-    {
-        showMessage("SEND TO WALKER", "No Pokemon save found.\n(Has the game been saved at least\nonce?)");
-        return 0;
-    }
-    int sel = 0, n = (int)saves.size();
-    for (;;)
-    {
-        consoleSelect(g_top);
-        consoleClear();
-        printf("SEND TO WALKER\n\nChoose the game whose Pokemon\ngoes for a walk:\n\n");
-        for (int i = 0; i < n; i++)
-            printf(" %c %s\n", i == sel ? '>' : ' ', consolePlain(saves[i].label).c_str());
-        consoleSelect(g_bottom);
-        consoleClear();
-        printf("Up/Down: choose  A: use this game\nB: back\n");
-        refresh();
-        u32 k = waitKeys(KEY_UP | KEY_DOWN | KEY_A | KEY_B);
-        if (k & KEY_B)
-            return 0;
-        if (k & KEY_DOWN)
-            sel = (sel + 1) % n;
-        if (k & KEY_UP)
-            sel = (sel + n - 1) % n;
-        if (!(k & KEY_A))
-            continue;
-        if (!gameHasRoutes(saves[sel]))
-        {
-            showMessage("NOT YET COMPATIBLE", saves[sel].name + " has no walker\nroutes yet, so its Pokemon\n"
-                                                                "cannot go for a walk.");
-            continue;
-        }
-        if (pickInGame(saves[sel]))
-            return bankGen(bb, bs) ? 1 : 0;
-    }
 }
 
 // --- v0.37: the one-slot pick as data for the GPU screens (include/storage.h) -------------------------------------

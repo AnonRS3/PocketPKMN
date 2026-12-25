@@ -1,5 +1,6 @@
 build/
 *.3dsx
+*.3dsx.bak
 *.cia
 *.elf
 *.smdh

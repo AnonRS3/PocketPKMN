@@ -2,7 +2,7 @@
 """Walker sprites for the Gen 6/7 Pokemon's other forms and female sprites (user, 2026-11-17: "Create pokewalker
 sprites for the gens 6/7 pokemon with different forms or gender differences" + the Smogon Gen 6 and Gen 7 Sprite
 Project sheets). Same sources and rules as the base Gen 6/7 sprites and the Alolan forms:
-  large: the sheet's "Front" picture (one picture -> both large frames), mirrored, full size, face-centred crop;
+  large: the sheet's "Front" picture (one picture -> both large frames), full size, face-centred crop;
   small: the Sun/Moon menu icon from Bulbagarden ("666PolMS6.png" ...), icon_frames.
 
 Only forms a Pokemon keeps in a box are made (battle-only forms are left out: Aegislash Blade, Wishiwashi School,
@@ -138,14 +138,13 @@ def keep_base(key, src, big, pack):
     walker pixel whose source pixel has the SAME colour as in the base picture takes the app's approved base shade
     (user: "A lot of vivillion's eyes don't turn out right" - eyes, head and body stay as approved); only the
     recoloured parts come from the conversion. Returns (big, kept pixels) or (big, None) when the outlines differ."""
-    from PIL import ImageOps
     b = ws.first_frame("art_src/sprites5to7/large/%s.png" % key[:3]).convert("RGBA")
     f = src.convert("RGBA")
     if b.size != f.size or any((p[3] > 0) != (q[3] > 0) for p, q in zip(b.getdata(), f.getdata())):
         return big, None
     pk = ws.decode(open(os.path.join(pack, key[:3] + ".bin"), "rb").read()[0x180:0x480], 64, 48)
     import numpy as np
-    mb, mf = ImageOps.mirror(b), ImageOps.mirror(f)
+    mb, mf = b, f
     W, H = mb.size
     if key[:3] not in _OFFSETS:
         A = np.zeros((H + 96, W + 128), bool)

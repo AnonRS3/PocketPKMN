@@ -41,7 +41,9 @@ Gen 5 (Black / White) is not supported yet. Games without courses show "Not yet 
   Gen 5–7 games show forms (Alolan forms, Vivillon patterns, Silvally types, …) and the female Pyroar.
 - **Safety first:** a game save is changed only the way the game itself changes it, and is read again right before
   every write (a swapped card is refused); a walk's results stay on the SD card until each one has reached its game;
-  full walker backups; a detailed log in `sdmc:/3ds/pocketpkmn/link_log.txt`.
+  each walker gets a verified initial full safety backup (`eeprom_init_<key>.bin`, kept separate from the rotating
+  `eeprom_NNN.bin` backups), and subsequent Send / End walk transfers read only the needed EEPROM slices; full manual
+  walker backups remain available in Walker tools; a detailed log is written to `sdmc:/3ds/pocketpkmn/link_log.txt`.
 - **Walker tools:** link test, walker backup / restore / reset, setting up a blank walker.
 
 ## Requirements and install
@@ -54,9 +56,9 @@ Gen 5 (Black / White) is not supported yet. Games without courses show "Not yet 
 ## Build
 
 devkitARM (devkitPro) with libctru, citro2d and citro3d; on Windows `.\build.ps1` (and `.\build.ps1 cia`) builds in
-the `devkitpro/devkitarm` Docker image in WSL. Details: [docs/BUILDING.md](docs/BUILDING.md). PC tests are in
-`tests/` (`run_catches.sh` checks every possible catch with PKHeX.Core; tests that need real saves print "skipped"
-without them).
+the `devkitpro/devkitarm` Docker image in WSL. Details: [docs/BUILDING.md](docs/BUILDING.md). PC test scripts live in
+`tests/` (including `tests/run_catches.sh`, which checks possible catches with PKHeX.Core; tests that depend on local
+save files skip them if absent).
 
 ## Credits and licence
 

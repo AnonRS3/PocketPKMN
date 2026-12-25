@@ -1,6 +1,8 @@
 # Pairing (registering) a Pokewalker without HGSS
 
-Research notes, 2026-11-14. Goal: let WalkerBox (the IR master) set up a blank or reset walker the way
+> **Note:** Historical research notes (written when the project was named WalkerBox). Local walker dumps referenced under `hw/` are not committed to this repository.
+
+Research notes, 2026-11-14. Goal: let PocketPKMN (the IR master) set up a blank or reset walker the way
 HeartGold/SoulSilver does.
 
 Confidence tags: **[game code]** = read from the HGSS disassembly (pret/pokeheartgold, `asm/overlay_112.s`,

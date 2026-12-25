@@ -10,7 +10,7 @@ import walker_sprites as ws
 
 
 def main():
-    from PIL import Image, ImageDraw, ImageOps
+    from PIL import Image, ImageDraw
     cache, out = sys.argv[1], sys.argv[2]
     rows, cut = [], []
     for f in sorted(os.listdir(os.path.join(cache, "small"))):
@@ -44,15 +44,14 @@ def main():
         d = ImageDraw.Draw(sheet)
         for i, (num, fr, bbox, lr, lc) in enumerate(cut):
             x, y = (i % per) * cw, (i // per) * ch
-            im = ImageOps.mirror(fr)
+            im = fr
             bg = Image.new("RGB", im.size, (225, 235, 225))
             bg.paste(im, mask=im.getchannel("A"))
             sheet.paste(bg.resize((im.width * S, im.height * S), Image.NEAREST), (x, y))
-            # the 32x24 window the converter keeps: top of the Pokemon, centred / facing side
-            mb = (im.width - bbox[2], bbox[1], im.width - bbox[0], bbox[3])
-            bw = mb[2] - mb[0]
-            x0 = mb[0] + (-(32 - bw) // 2 if bw <= 32 else bw - 32)
-            d.rectangle([x + x0 * S, y + mb[1] * S, x + (x0 + 32) * S - 1, y + (mb[1] + 24) * S - 1], outline="red", width=2)
+            # the 32x24 window the converter keeps: top of the Pokemon, centred / facing (left) side
+            bw = bbox[2] - bbox[0]
+            x0 = bbox[0] + (-(32 - bw) // 2 if bw <= 32 else 0)
+            d.rectangle([x + x0 * S, y + bbox[1] * S, x + (x0 + 32) * S - 1, y + (bbox[1] + 24) * S - 1], outline="red", width=2)
             d.text((x + 4, y + im.height * S + 4), "#%d  -%d rows -%d cols" % (num, lr, lc), fill="black")
         sheet.save(out + ".png")
         print(out + ".png")

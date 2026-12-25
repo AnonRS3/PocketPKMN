@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Sheets for marking head positions of big Pokemon: each tile is the sprite as the
-converter sees it (first frame, mirrored, cropped to the Pokemon) at 3x with a grid
+converter sees it (first frame, cropped to the Pokemon) at 3x with a grid
 every 10 source pixels, labelled. The head centre read off a tile goes into
 tools/walker_heads.txt as "dex x y" (source pixels in that tile).
 Usage: walker_head_sheets.py <cache> <out_prefix> <dex...>"""
@@ -10,7 +10,7 @@ import walker_sprites as ws
 
 
 def main():
-    from PIL import Image, ImageDraw, ImageOps
+    from PIL import Image, ImageDraw
     cache, prefix = sys.argv[1], sys.argv[2]
     nums = [int(n) for n in sys.argv[3:]]
     S, per_row, per_sheet = 3, 4, 16
@@ -21,7 +21,7 @@ def main():
         sheet = Image.new("RGB", (tw * per_row, th * rows), "white")
         d = ImageDraw.Draw(sheet)
         for i, n in enumerate(chunk):
-            im = ImageOps.mirror(ws.first_frame(os.path.join(cache, "large", "%03d.png" % n)))
+            im = ws.first_frame(os.path.join(cache, "large", "%03d.png" % n))
             b = im.getchannel("A").point(lambda a: 255 if a >= 128 else 0).getbbox()
             im = im.crop(b)
             ox, oy = (i % per_row) * tw + 24, (i // per_row) * th + 24

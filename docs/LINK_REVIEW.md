@@ -1,5 +1,7 @@
 # IR link review (2026-11-14)
 
+> **Note:** Historical hardware link review. Local captures under `hw/` and the former `RESUME.md` file are not in this repository.
+
 Scope: read-only review of `source/ir_raw.c`, `source/pw_proto.c`, `source/main.c`, `RESUME.md`,
 `docs/RESEARCH.md` and the cumulative hardware log `hw/test10/link_log_service_try.txt` (it contains tests 1-10:
 10,608 sends, 10,694 receives). Nothing was built or run on the console. Outside sources: libctru (`hid.c`,

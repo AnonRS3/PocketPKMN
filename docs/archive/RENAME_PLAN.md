@@ -1,4 +1,6 @@
-# Rename WalkerBox -> PocketPKMN: migration plan (PROPOSED 2026-11-15; rename approved by the user)
+# Rename WalkerBox -> PocketPKMN: migration plan (2026-11-15)
+
+> **Archived:** This was one of the original creator's planning documents and has been archived in this fork. Completed: the app now uses `sdmc:/3ds/pocketpkmn/` (`include/app_paths.h`) and migrates from `sdmc:/3ds/walkerbox/` on start-up (`source/app_migrate.c`).
 
 ## What moves
 | Now | After |

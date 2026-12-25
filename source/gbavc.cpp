@@ -19,7 +19,7 @@ namespace walkerbox::gbavc
 
         bool isHeader(const std::vector<u8>& file, u32 at)
         {
-            return at + HDR <= file.size() && memcmp(file.data() + at, ".SAV", 4) == 0;
+            return at <= file.size() && file.size() - at >= HDR && memcmp(file.data() + at, ".SAV", 4) == 0;
         }
 
         Header headerAt(const std::vector<u8>& file, u32 at)
@@ -55,12 +55,15 @@ namespace walkerbox::gbavc
             // Only slot 2 has been written; it sits after slot 1's (unknown) size.
             static constexpr u32 SIZES[] = {0x400, 0x2000, 0x8000, 0x10000, 0x20000};
             for (u32 s : SIZES)
-                if (isHeader(file, HDR + s))
+            {
+                u64 off = (u64)HDR + s;
+                if (off <= file.size() && isHeader(file, (u32)off))
                 {
-                    h2   = HDR + s;
+                    h2   = (u32)off;
                     has2 = true;
                     return true;
                 }
+            }
             why = "no save header found";
             return false;
         }
@@ -71,8 +74,17 @@ namespace walkerbox::gbavc
         }
         has1 = true;
         Header a = headerAt(file, 0);
-        h2   = HDR + a.saveSize;
-        has2 = isHeader(file, h2);
+        if (a.saveSize == 0 || a.saveSize > file.size())
+        {
+            why = "invalid save size in header";
+            return false;
+        }
+        u64 h2_64 = (u64)HDR + a.saveSize;
+        if (h2_64 <= file.size() && file.size() - h2_64 >= HDR && isHeader(file, (u32)h2_64))
+        {
+            h2   = (u32)h2_64;
+            has2 = true;
+        }
         return true;
     }
 
@@ -96,7 +108,7 @@ namespace walkerbox::gbavc
         p.headerOfs = slot == 1 ? h1 : h2;
         p.saveOfs   = p.headerOfs + HDR;
         p.saveSize  = headerAt(file, p.headerOfs).saveSize;
-        if ((u64)p.saveOfs + p.saveSize > file.size())
+        if (p.saveSize == 0 || (u64)p.saveOfs + p.saveSize > file.size())
         {
             p.slot = 0;
             p.why  = "the save is cut short";
@@ -106,10 +118,13 @@ namespace walkerbox::gbavc
 
     std::array<u8, 32> slotHash(const std::vector<u8>& file, u32 headerOfs, u32 saveSize)
     {
-        u32 from = headerOfs + 0x30, to = headerOfs + HDR + saveSize;
+        u64 from = (u64)headerOfs + 0x30;
+        u64 to   = (u64)headerOfs + HDR + saveSize;
         if (to > file.size())
-            to = (u32)file.size();
-        return pksm::crypto::sha256({file.data() + from, to - from});
+            to = file.size();
+        if (saveSize == 0 || from >= file.size() || to < from)
+            return {};
+        return pksm::crypto::sha256({file.data() + from, (size_t)(to - from)});
     }
 
     bool buildNext(const std::vector<u8>& file, const Pick& cur, const u8* save, u32 size, std::vector<u8>& out,
@@ -137,7 +152,11 @@ namespace walkerbox::gbavc
         // PKSM asks repeatedly until two answers agree.
         bool cmacOk(FSPXI_File fh, const std::vector<u8>& file, u32 headerOfs)
         {
+            if ((u64)headerOfs + HDR > file.size())
+                return false;
             Header h = headerAt(file, headerOfs);
+            if (h.saveSize == 0 || (u64)headerOfs + HDR + h.saveSize > file.size())
+                return false;
             std::array<u8, 32> hash = slotHash(file, headerOfs, h.saveSize);
             std::array<u8, 16> now{}, prev{};
             Result r;

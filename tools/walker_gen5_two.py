@@ -49,7 +49,7 @@ for _line in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "walk
 
 def form_colours(num):
     return {c: s for c, s in COLOURS(num).items() if (num, c) not in BASE_ONLY}
-# Forms shaped unlike their base Pokemon: own face points "key x y" (mirrored, trimmed
+# Forms shaped unlike their base Pokemon: own face points "key x y" (trimmed
 # frame 1, as walker_heads.txt) in tools/walker_gen5_form_heads.txt.
 FORM_HEADS = {}
 _fh = os.path.join(os.path.dirname(os.path.abspath(__file__)), "walker_gen5_form_heads.txt")
@@ -90,9 +90,9 @@ if os.path.exists(_fs):
 
 
 def moved(im, dx, dy):
-    """Source frame moved so the WALKER picture moves dx right / dy down (the source is mirrored)."""
+    """Source frame moved so the WALKER picture moves dx right / dy down."""
     out = Image.new("RGBA", im.size, (0, 0, 0, 0))
-    out.paste(im, (-dx, dy))
+    out.paste(im, (dx, dy))
     return out
 
 

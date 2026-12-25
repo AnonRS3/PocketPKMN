@@ -20,11 +20,6 @@ void storage_browse(PrintConsole *top, PrintConsole *bottom);
 #define STORAGE_WALK_BOX  0
 #define STORAGE_WALK_SLOT 0
 
-// Choose a game (a game with no routes shows "Not yet compatible") and a Pokemon in its boxes; it moves into
-// the walker slot with the same safety steps as Storage (game backup first, safety check, bank written and read
-// back before the game). Returns 1 when the walker slot holds the Pokemon to send, 0 if cancelled/refused.
-int storage_pick_for_walk(PrintConsole *top, PrintConsole *bottom);
-
 // After a walk: move the Pokemon in the walker slot back into the game it came from (its origin record), first
 // free box slot from box 1. Returns 1 = back in its game, 0 = it waits in the slot (game not on this 3DS, every box
 // full, no origin record), -1 = error; msg says which.
@@ -139,18 +134,49 @@ typedef struct storage_game_info {
 	char trainer[24]; // the save's trainer
 	unsigned tid;     // ID as the game shows it
 	int gen;          // 1..7
-	int kind;         // 0 Virtual Console (SD), 1 game card, 2 GBA (inject), 3 DS save file on the SD (TWiLight Menu)
+	int kind;         // 0 Virtual Console (SD), 1 game card, 2 GBA (inject), 3 DS save file on the SD (TWiLight Menu), 4 SD backup file
 	int has_routes;   // 0 -> "Not yet compatible"
 	int boxes, per_box;
 	int badges, hof;  // v0.52: badge count, Hall of Fame entered (course unlocks)
 } storage_game_info;
 
+// --- Custom Title IDs & Absent Games / Extra SD saves ------------------------------------------------
+typedef struct storage_catalog_game {
+	char code[8];                    // stable key ("RD", "GN", "YW", "GD", "SV", "C", "R", "S", "E", "FR", "LG", ...)
+	char name[48];                   // display name
+	int gen;                         // 1..7
+	unsigned long long default_tid;  // official Title ID (0 for Gen 3/4/5)
+	int supports_custom_tid;         // 1 for Gen 1-3 and Gen 6-7, 0 for DS (Gen 4/5)
+	int mode;                        // 0 = /sav.dat (Gen 1/2), 1 = /main (Gen 6/7), 2 = GBA (Gen 3), 3 = DS .sav (Gen 4/5)
+	unsigned long long custom_tid;   // override from title_ids.txt, or 0
+	char extra_path[260];            // attached SD backup path from extra_saves.txt, or ""
+	int is_present;                  // 1 if seen in the last storage_games_scan
+} storage_catalog_game;
+
+// Lists official Gen 1-7 games enriched with custom Title IDs, extra SD paths, and presence status.
+int storage_catalog_list(storage_catalog_game *out, int max);
+
+// Persists a custom 64-bit hex Title ID for game `code` (0 = remove) in APP_DIR "/title_ids.txt".
+// Returns 1 on success, 0 on error (why filled). Invalidates cached scan on success.
+int storage_custom_tid_set(const char *code, unsigned long long tid, char *why, int why_size);
+
+// Validates `path` as a readable save matching `code`'s generation and persists it in APP_DIR "/extra_saves.txt".
+// Returns 1 on success, 0 on error (why filled). Invalidates cached scan on success.
+int storage_extra_save_set(const char *code, const char *path, char *why, int why_size);
+
+// Removes any attached SD save path for `code` from APP_DIR "/extra_saves.txt".
+// Returns 1 on success, 0 on error. Invalidates cached scan on success.
+int storage_extra_save_remove(const char *code);
+
 // v0.52: the badges / Hall of Fame of a game seen by the last storage_games_scan (kept after the release). 1 = known.
 int storage_game_progress(unsigned long long title_id, int *badges, int *hof);
 
-// Scans the saves (also loads the Pokemon data and the bank). Keeps them until storage_games_release.
-// Returns the count (0 = none found) or -1 with why.
+// Scans the saves (also loads the Pokemon data and the bank), or reuses the cached scan until
+// storage_games_release(). Closes the GBA PxiFS0 session right after scanning. Returns the count (0 = none found)
+// or -1 with why.
 int storage_games_scan(storage_game_info *out, int max, char *why, int why_size);
+int storage_games_cached(void);
+void storage_games_close_session(void);
 void storage_games_release(void);
 
 typedef struct storage_box_mon {

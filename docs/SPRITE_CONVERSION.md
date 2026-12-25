@@ -1,8 +1,8 @@
 # Walker sprites for Gen 5–7 Pokémon: what was learned (2026-11-14)
 
 Everything found while converting the Gen 5–7 species to Pokéwalker sprites, including what failed and the user's
-rules. Tools: `tools/walker_sprites.py` (+ helpers in `tools/`), art and results in `art_src/sprites5to7/`
-(on the user's PC only; Nintendo / Smogon art is never put in the app or the repo).
+rules. Tools: `tools/walker_sprites.py` (+ helpers in `tools/`), source art and intermediate outputs in local-only
+`art_src/` folders (not committed to this repository; converted binaries are shipped under `romfs/sprites/`).
 
 ## 1. The walker's format (hard limits)
 
@@ -18,7 +18,7 @@ rules. Tools: `tools/walker_sprites.py` (+ helpers in `tools/`), art and results
 
 | Picture | Gen 5 (#494–649) | Gen 6/7 (#650–807) |
 |---|---|---|
-| Large 64×48 | first frame of the Black/White sprite, Bulbagarden "Spr 5b NNN.png" (gendered: "… m.png") | Smogon Gen 6 / Gen 7 Sprite Project sheets, "Front" column (BW-style fan art, spriter credits kept in `credits.csv`) |
+| Large 64×48 | first frame of the Black/White sprite, Bulbagarden "Spr 5b NNN.png" (gendered: "… m.png") | Smogon Gen 6 / Gen 7 Sprite Project sheets, "Front" column (BW-style fan art, spriter credits kept in [docs/credits_smogon.csv](credits_smogon.csv)) |
 | Small 32×24 | Gen V menu sprites, the animated ones "AniNNNMS.png" (2 frames), else "NNNMS3.png" | Sun/Moon/USUM menu sprites "NNNMS6.png" (1 frame, used for both) |
 
 - Meltan / Melmetal (#808/809) are left out ("they aren't in gen 7"). Gen 4/5/7 *save* support comes last.
@@ -33,7 +33,7 @@ rules. Tools: `tools/walker_sprites.py` (+ helpers in `tools/`), art and results
 
 - **Not scaled**: the large sprite is the DS front sprite at about 1:1. Big Pokémon run off the edges; the crop
   keeps the **face** (the user: "they should be cropped so that the face is mostly visible", stock Venusaur).
-- **Mirrored**: stock walker sprites face right; DS sprites face left.
+- **Unmirrored**: stock walker sprites (as stored in HGSS and displayed by the app) and DS sprites both face left.
 - **Small sprites are icon-like** (menu icons), not cut-down large sprites.
 - Black outlines; light colours white, mid colours light grey, dark colours dark grey; black mostly for lines.
 - The stock sprites were **redrawn by hand**, not converted: a pixel-aligned fit against 100+ HGSS/walker pairs
@@ -107,7 +107,7 @@ Tool `tools/walker_crystal.py <in> <out>` → `art_src/crystal/out/NNN.large.bin
   Game Boy (light colour = the brighter one: Squirtle's shell light / body dark, Charizard's body light / wings dark).
 - 17 frames have 3–18 colours (blends, fire): the palette comes from the Pokémon's 4-colour frame; extra colours
   take the shade of the nearest palette colour, so both frames keep the same greys.
-- Mirrored, full size, both frames in one shared window (no jump); fits → on the bottom edge; taller than 48
+- Unmirrored, full size, both frames in one shared window (no jump); fits → on the bottom edge; taller than 48
   (152 frames, max 56) → top kept, up to 8 rows of feet lost.
 - No small sprites in that folder (Gen 1–2 have no per-species menu icons in Crystal).
 - **Crops** (user: "now do the crops"): 80 sprites are taller than 48 rows (by 1–8); 66 have the face near the
@@ -117,7 +117,7 @@ Tool `tools/walker_crystal.py <in> <out>` → `art_src/crystal/out/NNN.large.bin
   Emerald, Lake, Neslug, Pikachu25). 509×472 GIF, its 2 frames = the 2 animation frames; 16×16 sprites at
   x = 10 + 34·col, y = 37 + 25·row, 15 per row; background (218,229,214) → transparent.
   `tools/walker_minisprites.py <gif> <out> 1x` → `art_src/minisprites/out/NNN.small.bin`. **Real size** (user's
-  pick; doubled was blocky and lost the feet), centred on the bottom edge, mirrored, brightness-rank greys.
+  pick; doubled was blocky and lost the feet), centred on the bottom edge, unmirrored, brightness-rank greys.
 - **Complete files**: `tools/walker_gen12_combine.py` → `art_src/gen12/out/NNN.bin` (small + Crystal large,
   0x780 bytes like the Gen 5–7 files); Unown letters share the one Unown minisprite.
 
@@ -128,7 +128,7 @@ Gen 7), its "Alolan Forms" section: 18 forms (Rattata, Raticate, Raichu, Sandshr
 Ninetales, Diglett, Dugtrio, Meowth, Persian, Geodude, Graveler, Golem, Grimer, Muk, Exeggutor, Marowak).
 Tool `tools/walker_alola.py fetch <dir>` / `convert <dir> <out>` → `art_src/alola/{large,small}/`, `credits.csv`,
 `art_src/alola/out/NNN_alola.bin` (0x780 like the others) + `preview.png`.
-- Large: the sheet's "Front" (one picture → both large frames), the original v1 colour rules, mirrored, full size.
+- Large: the sheet's "Front" (one picture → both large frames), the original v1 colour rules, unmirrored, full size.
 - Small: the Sun/Moon menu icon, Bulbagarden "NNNAMS6.png" (the Alolan form's name; "NNNMS6.png" is the
   Kanto one), `icon_frames`.
 - 9 are bigger than 64×48; face points in `tools/walker_alola_heads.txt` (grid sheet `art_src/alola/heads_grid.png`).
@@ -136,7 +136,8 @@ Tool `tools/walker_alola.py fetch <dir>` / `convert <dir> <out>` → `art_src/al
   (`walker_alola_heads.txt`, `walker_alola_crops.txt`) and none of the per-dex Gen 5–7 settings.
 - Review 1: Rattata ("looks a bit off": its shadow went black and merged with the outlines, eye lost) → per-colour
   lines in `tools/walker_alola_colours.txt`, lighter spread as for Zekrom; Golem ("should move down a little") →
-  face point y 40 → 36. User: "both look better". In the app since v0.58: `romfs/sprites/forms/NNN_f1.bin` (`tools/sync_form_sprites.sh`).
+  face point y 40 → 36. User: "both look better". In the app since v0.58 under `romfs/sprites/forms/` (e.g.
+  `romfs/sprites/forms/019_f1.bin`, synced with `tools/sync_form_sprites.sh`).
 
 ## 8d. Gen 5 second key frame (2026-11-15)
 

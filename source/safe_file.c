@@ -1,6 +1,7 @@
 // v0.81 (review finding 5 / E, owner: "Go 12" (all three)): see include/safe_file.h.
 #include "safe_file.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define SF_PATH 512
@@ -21,16 +22,27 @@ static int sf_same(const char *path, const void *data, size_t len)
 	if (!f)
 		return 0;
 	const unsigned char *d = data;
-	unsigned char buf[1024];
+	unsigned char stack_buf[1024];
+	unsigned char *buf = malloc(16384);
+	size_t bsz = buf ? 16384 : sizeof(stack_buf);
+	if (!buf)
+		buf = stack_buf;
 	size_t at = 0;
 	int ok = 1;
-	while (ok && at < len) {
-		size_t want = len - at < sizeof(buf) ? len - at : sizeof(buf);
-		ok = fread(buf, 1, want, f) == want && memcmp(buf, d + at, want) == 0;
-		at += want;
+	while (ok) {
+		size_t got = fread(buf, 1, bsz, f);
+		if (got > len - at || memcmp(buf, d + at, got) != 0) {
+			ok = 0;
+			break;
+		}
+		at += got;
+		if (got < bsz) {
+			ok = (at == len) && !ferror(f);
+			break;
+		}
 	}
-	if (ok && fgetc(f) != EOF)
-		ok = 0;
+	if (buf != stack_buf)
+		free(buf);
 	fclose(f);
 	return ok;
 }
@@ -97,9 +109,16 @@ int sf_text_valid(const char *path, void *ctx)
 	char line[128];
 	int ok = hl < sizeof(line) - 1 && fread(line, 1, hl + 1, f) == hl + 1 && memcmp(line, head, hl) == 0 &&
 	         line[hl] == '\n';
-	int c, last = '\n';
-	while (ok && (c = fgetc(f)) != EOF)
-		last = c;
+	if (ok) {
+		ok = fseek(f, 0, SEEK_END) == 0;
+		if (ok) {
+			long sz = ftell(f);
+			if (sz < (long)(hl + 1))
+				ok = 0;
+			else if (sz > (long)(hl + 1))
+				ok = fseek(f, -1, SEEK_END) == 0 && fgetc(f) == '\n';
+		}
+	}
 	fclose(f);
-	return ok && last == '\n';
+	return ok;
 }

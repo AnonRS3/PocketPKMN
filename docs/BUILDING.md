@@ -27,7 +27,8 @@ Those Linux builds need glibc 2.38 or newer (Ubuntu 24.04 has it; the devkitarm 
 
 ## PC tests
 
-Linux / WSL with gcc and Python 3 + Pillow. See the README for which tests need your own saves (`hw/`). The catch
-legality test (`tests/run_catches.sh`) also needs .NET 10 and the PKHeX.Core checker built from
-`tools/pkhex_check_Program.cs` + `tools/pkhex_check_Templates.cs` as `~/pkhex-check` (a `dotnet new console` project
-with the `PKHeX.Core` NuGet package; run with `DOTNET_ROOT` set).
+Linux / WSL with gcc and Python 3 + Pillow. Tests that need real game saves or walker dumps look in a local `hw/`
+folder (not included in this repository) and skip those checks when absent. The catch legality test
+(`tests/run_catches.sh`) also needs .NET 10 and the PKHeX.Core checker built from `tools/pkhex_check_Program.cs` +
+`tools/pkhex_check_Templates.cs` (and `tools/pkhex_check_Gen7Check.cs` for Gen 7 checks) as `~/pkhex-check` (a
+`dotnet new console` project with the `PKHeX.Core` NuGet package; run with `DOTNET_ROOT` set).

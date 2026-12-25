@@ -1,5 +1,7 @@
 # ORAS courses - plan (2026-11-17)
 
+> **Archived:** This was one of the original creator's planning documents and has been archived in this fork. ORAS courses and catches are now implemented (`romfs/routes/oras.txt`, `romfs/routes/catch_oras.bin`, [docs/CATCHES_ORAS.md](../CATCHES_ORAS.md)). The planned `tests/check_routes_oras.py` script is not in this repository.
+
 Owner: "lets do oras courses". Nothing is built yet - this is what would change, for the owner to approve first.
 
 ## Today

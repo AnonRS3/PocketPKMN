@@ -9,5 +9,5 @@ every species #1-807, their forms and female variants, plus `data/pokemon.json` 
 - The Pokémon pictures themselves are © Nintendo / Creatures Inc. / GAME FREAK inc. PocketPKMN is an
   unofficial fan project and is not affiliated with or endorsed by them.
 
-Downloaded 2026-11-15 with the user's OK. Source files: `art_src/icons_src/` (see SOURCE.txt there).
-Converted with `tools/make_icons.py` to `romfs/icons/icons.bin` (inside the app; not on the SD card).
+Downloaded 2026-11-15 with the user's OK. Local source files (`art_src/icons_src/`, not committed to this repository)
+were converted with `tools/make_icons.py` to `romfs/icons/icons.bin` (shipped inside the app; not on the SD card).

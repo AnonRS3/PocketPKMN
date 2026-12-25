@@ -414,13 +414,11 @@ def drop_fragments(out, body, w, h):
 
 def to_walker_frames(frames, w, h, num=None, ref_first=False, window_shift=(0, 0)):
     """Stock walker style for one or more frames: the sprite at its own pixel size
-    (no scaling), mirrored (stock walker sprites face right, DS sprites face left).
-    Bigger than w x h: cropped, keeping the top and the FACING side (after mirroring
-    the right side, where the head of a big left-facing DS sprite is), so big
-    Pokemon run off the edges as on the real walker. All frames share one window,
-    so an animation's movement stays."""
-    from PIL import ImageOps
-    frames = [ImageOps.mirror(f) for f in frames]
+    (no scaling), unmirrored (both stock walker sprites and DS sprites face left).
+    Bigger than w x h: cropped, keeping the top and the FACING side (the left side,
+    where the head of a big left-facing DS sprite is), so big Pokemon run off the
+    edges as on the real walker. All frames share one window, so an animation's
+    movement stays."""
     bbox = None
     for f in frames:
         b = f.getchannel("A").point(lambda a: 255 if a >= 128 else 0).getbbox()
@@ -449,7 +447,7 @@ def to_walker_frames(frames, w, h, num=None, ref_first=False, window_shift=(0, 0
         # Shrinking blends neighbouring colours; only clear steps count as lines then
         # (at 40 the blends turned into speckles: Yveltal, Carracosta, Liepard).
         step = DETAIL_STEP_SHRUNK
-    x0 = -(w - sw) // 2 if sw <= w else sw - w   # fits: centred; else the facing (right) side
+    x0 = -(w - sw) // 2 if sw <= w else 0   # fits: centred; else the facing (left) side
     y0 = -(h - sh) if sh <= h else 0             # fits: on the bottom; else the top
     touch = review_mode(num) == "touch"
     if touch:
@@ -920,10 +918,8 @@ ICON_OUTLINE_SHARE = 0.4
 
 
 def icon_frames(frames, num=None):
-    from PIL import ImageOps
     from collections import Counter
     w, h = 32, 24
-    frames = [ImageOps.mirror(f) for f in frames]
     bbox = None
     for f in frames:
         b = f.getchannel("A").point(lambda a: 255 if a >= 128 else 0).getbbox()
@@ -932,7 +928,7 @@ def icon_frames(frames, num=None):
     if bbox:
         frames = [f.crop(bbox) for f in frames]
     sw, sh = frames[0].size
-    x0 = -(w - sw) // 2 if sw <= w else sw - w     # same window as before
+    x0 = -(w - sw) // 2 if sw <= w else 0        # fits: centred; else the facing (left) side
     y0 = -(h - sh) if sh <= h else 0
     dx, dy = crop_override(num, 32)
     x0 = min(max(x0 + dx, 0), sw - w) if sw > w else x0 + dx

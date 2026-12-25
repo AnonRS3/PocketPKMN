@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Grid sheets for marking faces of the Crystal sprites taller than 48 rows: each tile
-is the Pokemon as walker_crystal.py sees it (both frames' shared box, mirrored, frame
+is the Pokemon as walker_crystal.py sees it (both frames' shared box, frame
 1 shown) at 4x with a grid every 8 px. Prints the list of tall ones.
 Usage: walker_crystal_heads.py <in_dir> <out_prefix>"""
 import os, re, sys
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw
 
 
 def shared(src, name):
@@ -12,7 +12,7 @@ def shared(src, name):
     for k in ("1", "2"):
         p = os.path.join(src, "%s_%s.png" % (name, k))
         if os.path.exists(p):
-            fs.append(ImageOps.mirror(Image.open(p).convert("RGBA")))
+            fs.append(Image.open(p).convert("RGBA"))
     bbox = None
     for f in fs:
         b = f.getchannel("A").point(lambda a: 255 if a >= 128 else 0).getbbox()

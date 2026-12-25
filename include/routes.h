@@ -62,6 +62,9 @@ const char *routes_file_for(unsigned long long title_id, int gen, const char **v
 // (v0.97) Ruby "r" / Sapphire "s" / Emerald "e" -> "rse";
 // a GBA inject's title ID is its own; NULL = not FireRed / LeafGreen. routes_file_for(tid, 3, ...) then gives "frlg".
 void routes_note_gen3(unsigned long long title_id, const char *version);
+// Maps a custom Title ID (e.g., from title_ids.txt) to an official game's Title ID so routes_file_for() resolves it.
+// target_tid = 0 removes the alias.
+void routes_note_alias(unsigned long long title_id, unsigned long long target_tid);
 
 // Loads ROUTES_DIR/<name>.txt. Returns the course count, or -1.
 int routes_load(const char *name, route_file *out);

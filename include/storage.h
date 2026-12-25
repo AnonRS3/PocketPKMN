@@ -139,11 +139,39 @@ typedef struct storage_game_info {
 	char trainer[24]; // the save's trainer
 	unsigned tid;     // ID as the game shows it
 	int gen;          // 1..7
-	int kind;         // 0 Virtual Console (SD), 1 game card, 2 GBA (inject), 3 DS save file on the SD (TWiLight Menu)
+	int kind;         // 0 Virtual Console (SD), 1 game card, 2 GBA (inject), 3 DS save file on the SD (TWiLight Menu), 4 SD backup file
 	int has_routes;   // 0 -> "Not yet compatible"
 	int boxes, per_box;
 	int badges, hof;  // v0.52: badge count, Hall of Fame entered (course unlocks)
 } storage_game_info;
+
+// --- Custom Title IDs & Absent Games / Extra SD saves ------------------------------------------------
+typedef struct storage_catalog_game {
+	char code[8];                    // stable key ("RD", "GN", "YW", "GD", "SV", "C", "R", "S", "E", "FR", "LG", ...)
+	char name[48];                   // display name
+	int gen;                         // 1..7
+	unsigned long long default_tid;  // official Title ID (0 for Gen 3/4/5)
+	int supports_custom_tid;         // 1 for Gen 1-3 and Gen 6-7, 0 for DS (Gen 4/5)
+	int mode;                        // 0 = /sav.dat (Gen 1/2), 1 = /main (Gen 6/7), 2 = GBA (Gen 3), 3 = DS .sav (Gen 4/5)
+	unsigned long long custom_tid;   // override from title_ids.txt, or 0
+	char extra_path[260];            // attached SD backup path from extra_saves.txt, or ""
+	int is_present;                  // 1 if seen in the last storage_games_scan
+} storage_catalog_game;
+
+// Lists official Gen 1-7 games enriched with custom Title IDs, extra SD paths, and presence status.
+int storage_catalog_list(storage_catalog_game *out, int max);
+
+// Persists a custom 64-bit hex Title ID for game `code` (0 = remove) in APP_DIR "/title_ids.txt".
+// Returns 1 on success, 0 on error (why filled). Invalidates cached scan on success.
+int storage_custom_tid_set(const char *code, unsigned long long tid, char *why, int why_size);
+
+// Validates `path` as a readable save matching `code`'s generation and persists it in APP_DIR "/extra_saves.txt".
+// Returns 1 on success, 0 on error (why filled). Invalidates cached scan on success.
+int storage_extra_save_set(const char *code, const char *path, char *why, int why_size);
+
+// Removes any attached SD save path for `code` from APP_DIR "/extra_saves.txt".
+// Returns 1 on success, 0 on error. Invalidates cached scan on success.
+int storage_extra_save_remove(const char *code);
 
 // v0.52: the badges / Hall of Fame of a game seen by the last storage_games_scan (kept after the release). 1 = known.
 int storage_game_progress(unsigned long long title_id, int *badges, int *hof);

@@ -36,10 +36,40 @@ void routes_note_gen3(unsigned long long title_id, const char *version)
 	snprintf(g_gen3[i].v, sizeof g_gen3[i].v, "%s", version);
 }
 
+#define ROUTES_MAX_ALIASES 32
+static struct {
+	unsigned long long tid, target;
+} g_aliases[ROUTES_MAX_ALIASES];
+static int g_naliases;
+
+void routes_note_alias(unsigned long long title_id, unsigned long long target_tid)
+{
+	int i;
+	for (i = 0; i < g_naliases && g_aliases[i].tid != title_id; i++)
+		;
+	if (!target_tid) {
+		if (i < g_naliases)
+			g_aliases[i] = g_aliases[--g_naliases];
+		return;
+	}
+	if (i == g_naliases) {
+		if (g_naliases == ROUTES_MAX_ALIASES)
+			return;
+		g_naliases++;
+	}
+	g_aliases[i].tid = title_id;
+	g_aliases[i].target = target_tid;
+}
+
 const char *routes_file_for(unsigned long long title_id, int gen, const char **version)
 {
 	const char *v = "all";
 	const char *file = NULL;
+	for (int i = 0; i < g_naliases; i++)
+		if (g_aliases[i].tid == title_id) {
+			title_id = g_aliases[i].target;
+			break;
+		}
 	if (gen == 3) { // v0.94: FireRed / LeafGreen; v0.97: Ruby / Sapphire / Emerald (noted by the games scan)
 		for (int i = 0; i < g_ngen3; i++)
 			if (g_gen3[i].tid == title_id) {

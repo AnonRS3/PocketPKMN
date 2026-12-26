@@ -1,5 +1,5 @@
 #!/bin/bash
-# routes.c against romfs/routes (gsc.txt, xy.txt, pictures/) with the real sprite sets.
+# routes.c against romfs/routes (gsc.txt, xy.txt, gen5.txt, pictures/) with the real sprite sets.
 set -e
 REAL="$(cd "$(dirname "$0")/.." && pwd)"
 ln -sfn "$REAL" /tmp/wbx-src

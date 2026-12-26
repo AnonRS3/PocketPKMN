@@ -100,6 +100,14 @@ const char *routes_file_for(unsigned long long title_id, int gen, const char **v
 			file = "dppt";
 			v = v4[game];
 		}
+	} else if (gen == 5 && (title_id >> 32) == 0x0004800DULL) {
+		// Gen 5 DS saves (storage.cpp enum DsGame): bits 24-31 = 6 Black, 7 White, 8 Black 2, 9 White 2
+		static const char *const v5[] = { "b", "w", "b2", "w2" };
+		unsigned game = (unsigned)(title_id >> 24) & 0xFF;
+		if (game >= 6 && game <= 9) {
+			file = "gen5";
+			v = v5[game - 6];
+		}
 	} else if (gen == 7) { // Sun / Moon / Ultra Sun / Ultra Moon (game card and download share the title ID)
 		static const struct { unsigned long long tid; const char *v; } g7[] = {
 			{ 0x0004000000164800ULL, "sn" }, { 0x0004000000175E00ULL, "mn" },

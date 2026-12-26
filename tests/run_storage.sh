@@ -59,4 +59,7 @@ if [ -x ~/pkhex-check/bin/Release/net10.0/pkhex-check ]; then
   DOTNET_ROOT=$HOME/.dotnet ~/pkhex-check/bin/Release/net10.0/pkhex-check slots "$HERE/hw/gen4/pt_after_190903.sav" "$OUT/gen4_pt_result.sav"
   DOTNET_ROOT=$HOME/.dotnet ~/pkhex-check/bin/Release/net10.0/pkhex-check slots "$HERE/hw/gen4/d_after_190549.sav" "$OUT/gen4_d_result.sav"
 fi
+# Gen 5: box changes, bag items, B2W2 Memory Link preservation, and Hall of Fame pairs (skips cleanly if saves/ absent)
+g++ -std=gnu++20 -O1 -Wall -Wextra $DEFS $INC -I$HERE/include "$HERE/tests/test_gen5.cpp" "$HERE/source/gamematch.cpp" "$HERE/source/walk_catch.cpp" "${objs[@]}" -o "$OUT/test_gen5"
+"$OUT/test_gen5" "$HERE/saves/bw_pre_hof.sav" "$HERE/saves/bw_post_hof.sav" "$HERE/saves/bw2_pre_hof.sav" "$HERE/saves/bw2_post_hof.sav"
 "$OUT/test_storage" "$@"

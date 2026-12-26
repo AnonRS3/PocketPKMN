@@ -68,6 +68,12 @@ namespace walkerbox
     // trainer-data block of a Gen 4 save.
     bool gameMatchFinish4(pksm::Sav& sav, const uint8_t* before, uint32_t length, int editedBox, std::string& note);
 
+    // Gen 5 (Black / White / Black 2 / White 2): single primary save (0x00000-0x23FFF BW, 0x00000-0x25FFF B2W2).
+    // Only the edited box (block box+1), its box CRC, its mirror entry in the checksum block (69 BW / 73 B2W2), and
+    // that checksum block's own CRC may change. Preserves B2W2 Memory Link block CRCs (0x7E008 / 0x7E408 / 0x7E808)
+    // that PKSM-Core's SavB2W2::resign() would otherwise rewrite.
+    bool gameMatchFinish5(pksm::Sav& sav, const uint8_t* before, uint32_t length, int editedBox, std::string& note);
+
     // v0.53: items added to the save (Gen 2: the PC item list; X/Y: the bag) - only what the game itself changes when
     // it stores an item: that one item list, plus Gen 2's main checksum / X/Y's block checksum. Everything else is
     // put back. Refused (false, sav as before) if the edit touched more than one item list or anything else changed.

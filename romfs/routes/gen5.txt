@@ -1,0 +1,183 @@
+; PocketPKMN routes for Pokemon Black / White / Black 2 / White 2 (shared Gen 5 routes)
+; Uses badge-based unlocks only until BW/B2W2 Hall of Fame offsets are verified on real save pairs.
+game b w b2 w2
+
+course 0 | Breeze Trail | unlock=start | picture=quiet_outskirts | favoured=Normal,Dark,Grass
+poke A 2 100 504 4 0 33 43 0 0 form=0 origin=B,W,B2,W2 ha=0 ; Patrat: Tackle, Leer
+poke A 2 100 506 4 0 43 33 316 0 form=0 origin=B,W,B2,W2 ha=0 ; Lillipup: Leer, Tackle, Odor Sleuth
+poke B 1 75 509 5 500 10 45 274 0 form=0 origin=B,W,B2,W2 ha=0 ; Purrloin: Scratch, Growl, Assist
+poke B 1 75 519 5 500 16 45 43 0 form=0 origin=B,W,B2,W2 ha=0 ; Pidove: Gust, Growl, Leer
+poke C 0 50 531 7 2000 1 45 270 287 form=0 origin=B,W,B2,W2 ha=0 ; Audino: Pound, Growl, Helping Hand, Refresh
+poke C 0 50 517 8 2500 149 111 381 281 form=0 origin=B,W,B2,W2 ha=0 ; Munna: Psywave, Defense Curl, Lucky Chant, Yawn
+item 0 20 84 4000 all ; Water Stone
+item 1 20 251 3000 all ; Silk Scarf
+item 2 30 2 2500 all ; Ultra Ball
+item 3 30 3 2000 all ; Great Ball
+item 4 30 26 1500 all ; Super Potion
+item 5 40 22 1000 all ; Paralyze Heal
+item 6 50 21 800 all ; Awakening
+item 7 50 18 500 all ; Antidote
+item 8 50 4 200 all ; Poké Ball
+item 9 100 17 0 all ; Potion
+
+course 1 | Pinwheel Shade | unlock=start | picture=sunlit_woods | favoured=Bug,Grass,Poison
+poke A 2 100 540 8 0 33 81 450 0 form=0 origin=B,W,B2,W2 ha=0 ; Sewaddle: Tackle, String Shot, Bug Bite
+poke A 2 100 543 8 0 111 205 40 0 form=0 origin=B,W,B2,W2 ha=0 ; Venipede: Defense Curl, Rollout, Poison Sting
+poke B 1 75 546 10 600 71 74 73 78 form=0 origin=B,W,B2,W2 ha=0 ; Cottonee: Absorb, Growth, Leech Seed, Stun Spore
+poke B 1 75 548 10 600 71 74 73 79 form=0 origin=B,W,B2,W2 ha=0 ; Petilil: Absorb, Growth, Leech Seed, Sleep Powder
+poke C 0 50 511 12 2500 10 43 122 22 form=0 origin=B,W,B2,W2 ha=0 ; Pansage: Scratch, Leer, Lick, Vine Whip
+poke C 0 50 513 12 2500 10 43 122 510 form=0 origin=B,W,B2,W2 ha=0 ; Pansear: Scratch, Leer, Lick, Incinerate
+item 0 20 85 4000 all ; Leaf Stone
+item 1 20 239 3000 all ; Miracle Seed
+item 2 30 222 2500 all ; Silver Powder
+item 3 30 6 2000 all ; Net Ball
+item 4 30 26 1500 all ; Super Potion
+item 5 40 19 1000 all ; Burn Heal
+item 6 50 21 800 all ; Awakening
+item 7 50 4 500 all ; Poké Ball
+item 8 50 18 200 all ; Antidote
+item 9 100 17 0 all ; Potion
+
+course 2 | Relic Dunes | unlock=badges=1 | picture=dim_cave | favoured=Rock,Ground,Fighting
+poke A 2 100 524 12 0 33 106 28 0 form=0 origin=B,W,B2,W2 ha=0 ; Roggenrola: Tackle, Harden, Sand Attack
+poke A 2 100 527 12 0 93 316 16 0 form=0 origin=B,W,B2,W2 ha=0 ; Woobat: Confusion, Odor Sleuth, Gust
+poke B 1 75 529 14 700 10 300 229 189 form=0 origin=B,W,B2,W2 ha=0 ; Drilbur: Scratch, Mud Sport, Rapid Spin, Mud-Slap
+poke B 1 75 532 14 700 1 43 116 117 form=0 origin=B,W,B2,W2 ha=0 ; Timburr: Pound, Leer, Focus Energy, Bide
+poke C 0 50 535 16 3000 145 45 48 496 form=0 origin=B,W,B2,W2 ha=0 ; Tympole: Bubble, Growl, Supersonic, Round
+poke C 0 50 551 16 3000 43 99 44 28 form=0 origin=B,W,B2,W2 ha=0 ; Sandile: Leer, Rage, Bite, Sand Attack
+item 0 20 108 4000 all ; Dusk Stone
+item 1 20 238 3000 all ; Hard Stone
+item 2 30 237 2500 all ; Soft Sand
+item 3 30 7 2000 all ; Dive Ball
+item 4 30 26 1500 all ; Super Potion
+item 5 40 3 1000 all ; Great Ball
+item 6 50 22 800 all ; Paralyze Heal
+item 7 50 4 500 all ; Poké Ball
+item 8 50 18 200 all ; Antidote
+item 9 100 17 0 all ; Potion
+
+course 3 | Sunbaked Desert | unlock=badges=2 | picture=sunbaked_desert | favoured=Ground,Fire,Bug
+poke A 2 100 554 16 0 33 205 510 99 form=0 origin=B,W,B2,W2 ha=0 ; Darumaka: Tackle, Rollout, Incinerate, Rage
+poke A 2 100 557 16 0 210 350 110 185 form=0 origin=B,W,B2,W2 ha=0 ; Dwebble: Fury Cutter, Rock Blast, Withdraw, Feint Attack
+poke B 1 75 559 18 900 43 67 28 185 form=0 origin=B,W,B2,W2 ha=0 ; Scraggy: Leer, Low Kick, Sand Attack, Feint Attack
+poke B 1 75 561 18 900 16 95 60 18 form=0 origin=B,W,B2,W2 ha=0 ; Sigilyph: Gust, Hypnosis, Psybeam, Whirlwind
+poke C 0 50 562 20 3500 310 182 114 101 form=0 origin=B,W,B2,W2 ha=0 ; Yamask: Astonish, Protect, Haze, Night Shade
+poke C 0 50 556 20 3500 64 71 230 72 form=0 origin=B,W,B2,W2 ha=0 ; Maractus: Peck, Absorb, Sweet Scent, Mega Drain
+item 0 20 82 4000 all ; Fire Stone
+item 1 20 249 3000 all ; Charcoal
+item 2 30 13 2500 all ; Dusk Ball
+item 3 30 2 2000 all ; Ultra Ball
+item 4 30 25 1500 all ; Hyper Potion
+item 5 40 26 1000 all ; Super Potion
+item 6 50 19 800 all ; Burn Heal
+item 7 50 3 500 all ; Great Ball
+item 8 50 4 200 all ; Poké Ball
+item 9 100 17 0 all ; Potion
+
+course 4 | Harbor Docks | unlock=badges=3 | picture=harbor_docks | favoured=Water,Electric,Flying
+poke A 2 100 580 22 0 55 432 297 352 form=0 origin=B,W,B2,W2 ha=0 ; Ducklett: Water Gun, Defog, Feather Dance, Water Pulse
+poke A 2 100 592 22 0 145 346 101 105 form=0 origin=B,W,B2,W2 ha=0 ; Frillish: Bubble, Water Sport, Night Shade, Recover
+poke B 1 75 587 24 1000 84 98 268 209 form=0 origin=B,W,B2,W2 ha=0 ; Emolga: Thunder Shock, Quick Attack, Charge, Spark
+poke B 1 75 594 24 1000 1 392 453 270 form=0 origin=B,W,B2,W2 ha=0 ; Alomomola: Pound, Aqua Ring, Aqua Jet, Helping Hand
+poke C 0 50 550 25 3500 33 55 453 498 form=0 origin=B,W,B2,W2 ha=0 ; Basculin: Tackle, Water Gun, Aqua Jet, Chip Away
+poke C 0 50 515 22 3000 10 43 122 55 form=0 origin=B,W,B2,W2 ha=0 ; Panpour: Scratch, Leer, Lick, Water Gun
+item 0 20 83 4000 all ; Thunder Stone
+item 1 20 242 3000 all ; Magnet
+item 2 30 243 2500 all ; Mystic Water
+item 3 30 7 2000 all ; Dive Ball
+item 4 30 25 1500 all ; Hyper Potion
+item 5 40 26 1000 all ; Super Potion
+item 6 50 22 800 all ; Paralyze Heal
+item 7 50 3 500 all ; Great Ball
+item 8 50 4 200 all ; Poké Ball
+item 9 100 17 0 all ; Potion
+
+course 5 | Chargestone Cave | unlock=badges=4 | picture=generator_yard | favoured=Electric,Steel,Bug
+poke A 2 100 595 25 0 81 141 86 450 form=0 origin=B,W,B2,W2 ha=0 ; Joltik: String Shot, Leech Life, Thunder Wave, Bug Bite
+poke A 2 100 599 25 0 11 268 84 544 form=0 origin=B,W,B2,W2 ha=0 ; Klink: Vise Grip, Charge, Thunder Shock, Gear Grind
+poke B 1 75 597 27 1200 33 106 205 174 form=0 origin=B,W,B2,W2 ha=0 ; Ferroseed: Tackle, Harden, Rollout, Curse
+poke B 1 75 602 27 1200 33 86 209 451 form=0 origin=B,W,B2,W2 ha=0 ; Tynamo: Tackle, Thunder Wave, Spark, Charge Beam
+poke C 0 50 522 26 3500 98 39 488 351 form=0 origin=B,W,B2,W2 ha=0 ; Blitzle: Quick Attack, Tail Whip, Flame Charge, Shock Wave
+poke C 0 50 588 26 3500 64 43 203 210 form=0 origin=B,W,B2,W2 ha=0 ; Karrablast: Peck, Leer, Endure, Fury Cutter
+item 0 20 233 4000 all ; Metal Coat
+item 1 20 242 3000 all ; Magnet
+item 2 30 15 2500 all ; Quick Ball
+item 3 30 2 2000 all ; Ultra Ball
+item 4 30 25 1500 all ; Hyper Potion
+item 5 40 26 1000 all ; Super Potion
+item 6 50 22 800 all ; Paralyze Heal
+item 7 50 3 500 all ; Great Ball
+item 8 50 4 200 all ; Poké Ball
+item 9 100 17 0 all ; Potion
+
+course 6 | Celestial Spire | unlock=badges=5 | picture=illusionary_manor | favoured=Ghost,Psychic,Dark
+poke A 2 100 607 28 0 52 310 107 261 form=0 origin=B,W,B2,W2 ha=0 ; Litwick: Ember, Astonish, Minimize, Will-O-Wisp
+poke A 2 100 574 28 0 1 93 321 313 form=0 origin=B,W,B2,W2 ha=0 ; Gothita: Pound, Confusion, Tickle, Fake Tears
+poke B 1 75 577 30 1400 149 115 105 473 form=0 origin=B,W,B2,W2 ha=0 ; Solosis: Psywave, Reflect, Recover, Psyshock
+poke B 1 75 605 30 1400 93 45 377 357 form=0 origin=B,W,B2,W2 ha=0 ; Elgyem: Confusion, Growl, Heal Block, Miracle Eye
+poke C 0 50 570 25 4000 10 43 228 185 form=0 origin=B,W,B2,W2 ha=0 ; Zorua: Scratch, Leer, Pursuit, Feint Attack
+poke C 0 50 568 25 3500 1 139 278 390 form=0 origin=B,W,B2,W2 ha=0 ; Trubbish: Pound, Poison Gas, Recycle, Toxic Spikes
+item 0 20 107 4000 all ; Shiny Stone
+item 1 20 247 3000 all ; Spell Tag
+item 2 30 248 2500 all ; Twisted Spoon
+item 3 30 13 2000 all ; Dusk Ball
+item 4 30 25 1500 all ; Hyper Potion
+item 5 40 26 1000 all ; Super Potion
+item 6 50 21 800 all ; Awakening
+item 7 50 3 500 all ; Great Ball
+item 8 50 4 200 all ; Poké Ball
+item 9 100 17 0 all ; Potion
+
+course 7 | Cold Storage | unlock=badges=6 | picture=frost_ridge | favoured=Ice,Water,Flying
+poke A 2 100 582 31 0 333 181 54 196 form=0 origin=B,W,B2,W2 ha=0 ; Vanillite: Icicle Spear, Powder Snow, Mist, Icy Wind
+poke A 2 100 613 31 0 181 117 196 204 form=0 origin=B,W,B2,W2 ha=0 ; Cubchoo: Powder Snow, Bide, Icy Wind, Charm
+poke B 1 75 615 33 1500 58 229 54 114 form=0 origin=B,W,B2,W2 ha=0 ; Cryogonal: Ice Beam, Rapid Spin, Mist, Haze
+poke B 1 75 585 30 1200 33 293 73 185 form=0 origin=B,W,B2,W2 ha=0 ; Deerling: Tackle, Camouflage, Leech Seed, Feint Attack
+poke C 0 50 616 32 3500 51 174 281 182 form=0 origin=B,W,B2,W2 ha=0 ; Shelmet: Acid, Curse, Yawn, Protect
+poke C 0 50 586 35 4000 36 26 312 412 form=0 origin=B,W,B2,W2 ha=0 ; Sawsbuck: Take Down, Jump Kick, Aromatherapy, Energy Ball
+item 0 20 246 4000 all ; Never-Melt Ice
+item 1 20 80 3000 all ; Sun Stone
+item 2 30 2 2500 all ; Ultra Ball
+item 3 30 25 2000 all ; Hyper Potion
+item 4 30 20 1500 all ; Ice Heal
+item 5 40 26 1000 all ; Super Potion
+item 6 50 3 800 all ; Great Ball
+item 7 50 22 500 all ; Paralyze Heal
+item 8 50 4 200 all ; Poké Ball
+item 9 100 17 0 all ; Potion
+
+course 8 | Giant Chasm | unlock=badges=7 | picture=dragon_hollow | favoured=Dragon,Steel,Dark
+poke A 2 100 610 34 0 10 43 372 82 form=0 origin=B,W,B2,W2 ha=0 ; Axew: Scratch, Leer, Assurance, Dragon Rage
+poke A 2 100 621 34 0 184 163 232 242 form=0 origin=B,W,B2,W2 ha=0 ; Druddigon: Scary Face, Slash, Metal Claw, Crunch
+poke B 1 75 624 36 1800 10 43 210 259 form=0 origin=B,W,B2,W2 ha=0 ; Pawniard: Scratch, Leer, Fury Cutter, Torment
+poke B 1 75 622 36 1800 1 310 111 189 form=0 origin=B,W,B2,W2 ha=0 ; Golett: Pound, Astonish, Defense Curl, Mud-Slap
+poke C 0 50 633 38 4500 33 82 116 44 form=0 origin=B,W,B2,W2 ha=0 ; Deino: Tackle, Dragon Rage, Focus Energy, Bite
+poke C 0 50 619 36 4000 1 96 197 3 form=0 origin=B,W,B2,W2 ha=0 ; Mienfoo: Pound, Meditate, Detect, Double Slap
+item 0 20 250 4000 all ; Dragon Fang
+item 1 20 233 3000 all ; Metal Coat
+item 2 30 15 2500 all ; Quick Ball
+item 3 30 2 2000 all ; Ultra Ball
+item 4 30 25 1500 all ; Hyper Potion
+item 5 40 26 1000 all ; Super Potion
+item 6 50 23 800 all ; Full Restore
+item 7 50 3 500 all ; Great Ball
+item 8 50 4 200 all ; Poké Ball
+item 9 100 17 0 all ; Potion
+
+course 9 | Champions Road | unlock=badges=8 | picture=champions_road | favoured=Dragon,Fire,Bug
+poke A 2 100 636 40 0 52 81 141 36 form=0 origin=B,W,B2,W2 ha=0 ; Larvesta: Ember, String Shot, Leech Life, Take Down
+poke A 2 100 627 40 0 64 43 31 184 form=0 origin=B,W,B2,W2 ha=0 ; Rufflet: Peck, Leer, Fury Attack, Scary Face
+poke B 1 75 629 40 2000 16 43 31 260 form=0 origin=B,W,B2,W2 ha=0 ; Vullaby: Gust, Leer, Fury Attack, Flatter
+poke B 1 75 631 40 2000 510 154 254 256 form=0 origin=B,W,B2,W2 ha=0 ; Heatmor: Incinerate, Fury Swipes, Stockpile, Swallow
+poke C 0 50 632 42 4000 210 44 319 442 form=0 origin=B,W,B2,W2 ha=0 ; Durant: Fury Cutter, Bite, Metal Sound, Iron Head
+poke C 0 50 626 42 4000 228 31 184 279 form=0 origin=B,W,B2,W2 ha=0 ; Bouffalant: Pursuit, Fury Attack, Scary Face, Revenge
+item 0 20 270 4000 all ; Life Orb
+item 1 20 234 3000 all ; Leftovers
+item 2 30 2 2500 all ; Ultra Ball
+item 3 30 23 2000 all ; Full Restore
+item 4 30 24 1500 all ; Max Potion
+item 5 40 25 1000 all ; Hyper Potion
+item 6 50 26 800 all ; Super Potion
+item 7 50 3 500 all ; Great Ball
+item 8 50 4 200 all ; Poké Ball
+item 9 100 17 0 all ; Potion

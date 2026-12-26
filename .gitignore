@@ -20,6 +20,7 @@ __pycache__/
 *.gbavc
 eeprom_*.bin
 hw/
+saves/
 sd_out/
 art_src/
 RESUME.md

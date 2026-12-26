@@ -171,6 +171,10 @@ namespace
         if (!strncmp(code, "CPU", 3)) return DS_PLATINUM;
         if (!strncmp(code, "IPK", 3)) return DS_HEARTGOLD;
         if (!strncmp(code, "IPG", 3)) return DS_SOULSILVER;
+        if (!strncmp(code, "IRB", 3)) return DS_BLACK;
+        if (!strncmp(code, "IRA", 3)) return DS_WHITE;
+        if (!strncmp(code, "IRE", 3)) return DS_BLACK2;
+        if (!strncmp(code, "IRD", 3)) return DS_WHITE2;
         return DS_NONE;
     }
 
@@ -183,6 +187,10 @@ namespace
             case DS_PLATINUM: return "Pok\xC3\xA9mon Platinum";
             case DS_HEARTGOLD: return "Pok\xC3\xA9mon HeartGold";
             case DS_SOULSILVER: return "Pok\xC3\xA9mon SoulSilver";
+            case DS_BLACK: return "Pok\xC3\xA9mon Black";
+            case DS_WHITE: return "Pok\xC3\xA9mon White";
+            case DS_BLACK2: return "Pok\xC3\xA9mon Black 2";
+            case DS_WHITE2: return "Pok\xC3\xA9mon White 2";
         }
         return "DS game";
     }
@@ -875,7 +883,7 @@ namespace
         f.label = base + " - " + sav.otName();
     }
 
-    // v0.61: one DS save (card or file) as a FoundSave, if PKSM-Core reads it as a Gen 4 save
+    // v0.61: one DS save (card or file) as a FoundSave, if PKSM-Core reads it as a Gen 4 or Gen 5 save
     bool addDsSave(std::vector<FoundSave>& found, int game, u64 tid, const DsSource& src, std::shared_ptr<u8[]> data,
         const std::string& where)
     {
@@ -889,16 +897,26 @@ namespace
         {
             sav = nullptr;
         }
-        if (!sav || sav->generation() != pksm::Generation::FOUR)
+        if (!sav || (sav->generation() != pksm::Generation::FOUR && sav->generation() != pksm::Generation::FIVE))
         {
-            dbg_printf("storage: %s: not a Gen 4 Pokemon save", where.c_str());
+            dbg_printf("storage: %s: not a Gen 4/5 Pokemon save", where.c_str());
             return false;
         }
-        // the save says Diamond for Diamond and Pearl and HeartGold for HeartGold and SoulSilver: the card's game
-        // code (or the file name) decides
+        // Gen 4 saves say Diamond for D/P and HeartGold for HG/SS; Gen 5 uses the cart's game code when present,
+        // otherwise the version byte inside the save.
         if (game == DS_NONE)
-            game = sav->version() == pksm::GameVersion::Pt ? DS_PLATINUM
-                 : sav->version() == pksm::GameVersion::HG ? DS_HEARTGOLD : DS_DIAMOND;
+        {
+            if (sav->generation() == pksm::Generation::FIVE)
+            {
+                pksm::GameVersion v = sav->version();
+                game = v == pksm::GameVersion::W ? DS_WHITE
+                     : v == pksm::GameVersion::B2 ? DS_BLACK2
+                     : v == pksm::GameVersion::W2 ? DS_WHITE2 : DS_BLACK;
+            }
+            else
+                game = sav->version() == pksm::GameVersion::Pt ? DS_PLATINUM
+                     : sav->version() == pksm::GameVersion::HG ? DS_HEARTGOLD : DS_DIAMOND;
+        }
         FoundSave f;
         f.titleId = tid | ((u64)(game & 0xFF) << 24);
         f.media   = src.kind == 1 ? MEDIATYPE_GAME_CARD : MEDIATYPE_SD;
@@ -952,7 +970,7 @@ namespace
                 PxiDevGuard pxi; // v0.63: only while the card is read
                 CardType ct = NO_CHIP;
                 if (game == DS_NONE)
-                    dbg_printf("storage: DS game card %s: not a Gen 4 Pokemon game", code);
+                    dbg_printf("storage: DS game card %s: not a Gen 4/5 Pokemon game", code);
                 else if (R_FAILED(SPIGetCardType(&ct, hdr[12] == 'I')) || SPIGetCapacity(ct) < DS_SAVE_SIZE)
                     dbg_printf("storage: DS game card %s: save chip not usable (type %d)", code, (int)ct);
                 else
@@ -1089,8 +1107,22 @@ namespace
             err = "Save is " + i18n::game(pksm::Language::ENG, sav->version()) + ", not " + cat.name + ".";
             return false;
         }
+        // Guard against attaching a Black/White save to a Black 2/White 2 slot (or vice versa): their block offsets
+        // and checksum tables differ, even though both are 512 KiB Gen 5 DS saves.
+        if (cat.gen == 5)
+        {
+            bool catIsB2W2 = (cat.dsGame == DS_BLACK2 || cat.dsGame == DS_WHITE2);
+            bool savIsB2W2 = (sav->version() == pksm::GameVersion::B2 || sav->version() == pksm::GameVersion::W2);
+            bool savIsBW   = (sav->version() == pksm::GameVersion::B || sav->version() == pksm::GameVersion::W);
+            if ((catIsB2W2 && savIsBW) || (!catIsB2W2 && savIsB2W2))
+            {
+                err = catIsB2W2 ? "Save is Black/White, not Black 2/White 2."
+                                : "Save is Black 2/White 2, not Black/White.";
+                return false;
+            }
+        }
         // Ambiguous saves (Gen 1 RD/GN/YW, Gen 2 GD/SV/C, Gen 3 R/S/FR/LG, Gen 4 D/P/HG/SS, Gen 5 B/W/B2/W2):
-        // trust the catalog entry the user chose.
+        // trust the catalog entry the user chose (within the same BW or B2W2 layout for Gen 5).
         if (cat.gen <= 2 || cat.gen == 3 || cat.gen == 4 || cat.gen == 5)
             sav->version(cat.ver);
 
@@ -2300,6 +2332,24 @@ namespace
             g_dsRefused = false;
             bool ok = writeSaveFile(f, sav.rawData().get(), f.length);
             if (!ok && g_dsRefused && refused) // v0.91 (finding 1): dsWrite refused before writing = a refused write
+                *refused = true;
+            reloadSave(f);
+            return ok;
+        }
+        if (sav.generation() == pksm::Generation::FIVE) // Black / White / Black 2 / White 2
+        {
+            if (before.size() != f.length ||
+                !walkerbox::gameMatchFinish5(sav, before.data(), f.length, editedBox, note))
+            {
+                dbg_printf("storage: Gen 5 save REFUSED: %s", note.c_str());
+                if (refused)
+                    *refused = true;
+                return false;
+            }
+            dbg_printf("storage: %s", note.c_str());
+            g_dsRefused = false;
+            bool ok = writeSaveFile(f, sav.rawData().get(), f.length);
+            if (!ok && g_dsRefused && refused)
                 *refused = true;
             reloadSave(f);
             return ok;
@@ -3678,6 +3728,12 @@ namespace
                 return 0;
             return (d[gbo + 0x3C] | d[gbo + 0x3D] | d[gbo + 0x3E] | d[gbo + 0x3F]) != 0;
         }
+        if (gen == 5) // Verified on local BW & B2W2 pre/post-HoF pairs (block 45 event flag, bit 0: 0x0E -> 0x0F)
+        {
+            bool b2w2 = f.sav->version() == pksm::GameVersion::B2 || f.sav->version() == pksm::GameVersion::W2;
+            u32 at    = b2w2 ? 0x2038Au : 0x204A8u;
+            return f.length > at && (d[at] & 0x01) != 0;
+        }
         if (gen == 7) // the first Hall of Fame team's first species (PKHeX: HallOfFame7.First1); 0 = never entered
         {
             bool usum = f.sav->version() == pksm::GameVersion::US || f.sav->version() == pksm::GameVersion::UM;
@@ -4194,6 +4250,14 @@ extern "C" int storage_deliver_catches(const unsigned char* entry, const storage
         int game = (int)((tid >> 24) & 0xFF);
         tplFile  = "romfs:/routes/catch_dppt.bin";
         vi       = game == DS_DIAMOND ? 0 : game == DS_PEARL ? 1 : game == DS_PLATINUM ? 2 : -1;
+        if (vi < 0)
+            tplFile = nullptr;
+    }
+    else if (gen == 5 && isDsTid(tid)) // Black / White / Black 2 / White 2 (templates B W B2 W2; game is in the ID)
+    {
+        int game = (int)((tid >> 24) & 0xFF);
+        tplFile  = "romfs:/routes/catch_gen5.bin";
+        vi       = game == DS_BLACK ? 0 : game == DS_WHITE ? 1 : game == DS_BLACK2 ? 2 : game == DS_WHITE2 ? 3 : -1;
         if (vi < 0)
             tplFile = nullptr;
     }

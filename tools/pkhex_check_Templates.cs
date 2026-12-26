@@ -49,6 +49,7 @@ public static class Templates
     static int Gen(GameVersion v) => v is GameVersion.GD or GameVersion.SI or GameVersion.C ? 2 :
         v is GameVersion.FR or GameVersion.LG or GameVersion.R or GameVersion.S or GameVersion.E or GameVersion.CXD ? 3 : // v0.94 (+ CXD v0.97)
         v is GameVersion.D or GameVersion.P or GameVersion.Pt ? 4 :
+        v is GameVersion.B or GameVersion.W or GameVersion.B2 or GameVersion.W2 ? 5 :
         v is GameVersion.SN or GameVersion.MN or GameVersion.US or GameVersion.UM ? 7 : 6;
 
     static GameVersion Ver(string s) => s switch
@@ -59,6 +60,7 @@ public static class Templates
         "FR" => GameVersion.FR, "LG" => GameVersion.LG, "R" => GameVersion.R, "S" => GameVersion.S, "E" => GameVersion.E, // v0.94
         "CXD" => GameVersion.CXD, // v0.97: Colosseum / XD origins (RSE courses: Espeon, Umbreon, Hitmontop)
         "D" => GameVersion.D, "P" => GameVersion.P, "Pt" => GameVersion.Pt,
+        "B" => GameVersion.B, "W" => GameVersion.W, "B2" => GameVersion.B2, "W2" => GameVersion.W2,
         _ => throw new ArgumentException(s),
     };
 
@@ -266,12 +268,12 @@ public static class Templates
                 int target = Gen(player) == 7 ? 7 : 0;
                 total++;
                 PKM blank = Gen(player) == 2 ? new PK2() : Gen(player) == 3 ? new PK3() : Gen(player) == 4 ? new PK4() :
-                            Gen(player) == 7 ? new PK7() : new PK6();
+                            Gen(player) == 5 ? new PK5() : Gen(player) == 7 ? new PK7() : new PK6();
                 blank.Species = p.Species;
                 blank.Form = p.Form;
                 blank.CurrentLevel = p.Level;
-                if (Gen(player) == 4)
-                    blank.Gender = blank.GetSaneGender(); // female-only species (Froslass) need a female blank
+                if (Gen(player) is 4 or 5)
+                    blank.Gender = blank.GetSaneGender(); // female-only species need a female blank
                 IEnumerable<IEncounterable> encs;
                 try { encs = EncounterMovesetGenerator.GenerateEncounters(blank, p.Moves, v).ToList(); }
                 catch (Exception e) { cells.Add("ERROR " + e.Message); missing++; continue; }
@@ -359,7 +361,7 @@ public static class Templates
                 byte flags = (byte)((hidden ? 1 : 0) | (from.IsEgg ? 2 : 0) | (traded ? 4 : 0));
                 byte[] data = best is PK2 pk2 ? pk2.Data.ToArray()[..32]
                             : best is PK3 ? best.Data.ToArray()[..80] // v0.94: PK3 80-byte box data
-                            : best is PK4 ? best.Data.ToArray()[..136] : best.Data.ToArray()[..232]; // PK4: 136-byte box data
+                            : best is PK4 or PK5 ? best.Data.ToArray()[..136] : best.Data.ToArray()[..232]; // PK4/PK5: 136-byte box data
                 bw.Write((byte)vi); bw.Write((byte)p.Course); bw.Write((byte)p.Index); bw.Write((byte)best.Format);
                 bw.Write(flags); bw.Write((byte)fixedIVs); bw.Write((ushort)data.Length); bw.Write(data);
                 string loc = from.IsEgg ? "egg" : GameInfo.GetLocationName(false, best.MetLocation, best.Format,

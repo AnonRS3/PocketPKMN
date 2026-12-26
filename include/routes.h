@@ -54,9 +54,9 @@ typedef struct route_file {
 
 // Which route file a game uses: "xy" for Pokemon X / Y (version "x" / "y"), "gsc" for Gold / Silver / Crystal
 // (any Gen 2 save), "sm" for Sun / Moon / Ultra Sun / Ultra Moon ("sn" / "mn" / "us" / "um"), "oras" for Omega Ruby /
-// Alpha Sapphire ("or" / "as", v0.93), "dppt" for Diamond / Pearl / Platinum, "frlg" for FireRed / LeafGreen ("fr" /
-// "lg", v0.94, see routes_note_gen3). NULL = no routes
-// yet ("Not yet compatible").
+// Alpha Sapphire ("or" / "as", v0.93), "dppt" for Diamond / Pearl / Platinum, "gen5" for Black / White / Black 2 /
+// White 2 ("b" / "w" / "b2" / "w2"), "frlg" for FireRed / LeafGreen ("fr" / "lg", v0.94, see routes_note_gen3).
+// NULL = no routes yet ("Not yet compatible").
 const char *routes_file_for(unsigned long long title_id, int gen, const char **version);
 // v0.94: the games scan notes which Gen 3 titles are FireRed ("fr") / LeafGreen ("lg") - their saves look alike and
 // (v0.97) Ruby "r" / Sapphire "s" / Emerald "e" -> "rse";

@@ -85,9 +85,14 @@ namespace walkerbox
                                                            sav.version() == pksm::GameVersion::P ||
                                                            sav.version() == pksm::GameVersion::Pt))
             return true; // gameMatchFinish4 (v0.62: checked against the user's Diamond + Platinum pairs)
+        if (sav.generation() == pksm::Generation::FIVE && (sav.version() == pksm::GameVersion::B ||
+                                                           sav.version() == pksm::GameVersion::W ||
+                                                           sav.version() == pksm::GameVersion::B2 ||
+                                                           sav.version() == pksm::GameVersion::W2))
+            return true; // gameMatchFinish5
         if (sav.generation() != pksm::Generation::ONE && sav.generation() != pksm::Generation::TWO)
         {
-            why = "only Gen 1 to 3, Diamond / Pearl / Platinum and Gen 6/7 saves are handled so far";
+            why = "only Gen 1 to 3, Diamond / Pearl / Platinum and Gen 5-7 saves are handled so far";
             return false;
         }
         if (sav.language() == pksm::Language::JPN || sav.language() == pksm::Language::KOR)
@@ -490,6 +495,98 @@ namespace walkerbox
         return true;
     }
 
+    // --- Gen 5 (Black / White / Black 2 / White 2) ---------------------------------------------------------------
+    // Primary save layout (PKSM-Core SavBW / SavB2W2):
+    //   Boxes 0..23 are blocks 1..24: offset 0x400 + box*0x1000, length 0xFF0 (30 * 136 bytes), CRC-16 at +0xFF2.
+    //   Checksum block: BW block 69 at 0x23F00 (mirror at 0x23F02 + box*2, block CRC at 0x23F9A);
+    //                   B2W2 block 73 at 0x25F00 (mirror at 0x25F02 + box*2, block CRC at 0x25FA2).
+    // On B2W2, SavB2W2::resign() also rewrites Memory Link block CRCs at 0x7E008 / 0x7E408 / 0x7E808 without
+    // decrypting/re-encrypting the encrypted Memory Link blocks, so those 6 bytes are always restored from `before`.
+    bool gameMatchFinish5(pksm::Sav& sav, const uint8_t* before, uint32_t length, int editedBox, std::string& note)
+    {
+        constexpr uint32_t G5_SAVE       = 0x80000;
+        constexpr uint32_t G5_BOX_START  = 0x400;
+        constexpr uint32_t G5_BOX_STRIDE = 0x1000;
+        constexpr uint32_t G5_BOX_DATA   = 0xFF0;
+
+        pksm::GameVersion v = sav.version();
+        const bool isBW   = (v == pksm::GameVersion::B || v == pksm::GameVersion::W);
+        const bool isB2W2 = (v == pksm::GameVersion::B2 || v == pksm::GameVersion::W2);
+        if (sav.generation() != pksm::Generation::FIVE || length != G5_SAVE || !before || editedBox < 0 ||
+            editedBox >= sav.maxBoxes() || (!isBW && !isB2W2))
+        {
+            note = "not a Black / White / Black 2 / White 2 save";
+            return false;
+        }
+        {
+            std::shared_ptr<u8[]> b(new u8[length]);
+            memcpy(b.get(), before, length);
+            auto orig = pksm::Sav::getSave(b, length);
+            if (!orig || orig->generation() != pksm::Generation::FIVE || !orig->checksumsValid())
+            {
+                note = "the save's checksums were not valid before the edit";
+                return false;
+            }
+            // Confirm BW vs B2W2 matches the block checksum table actually present in `before`.
+            uint16_t bwChk    = (uint16_t)(before[0x23F9A] | (before[0x23F9B] << 8));
+            uint16_t bwCalc   = pksm::crypto::ccitt16({before + 0x23F00, 0x8C});
+            uint16_t b2w2Chk  = (uint16_t)(before[0x25FA2] | (before[0x25FA3] << 8));
+            uint16_t b2w2Calc = pksm::crypto::ccitt16({before + 0x25F00, 0x94});
+            bool rawIsB2W2    = (bwChk != bwCalc) && (b2w2Chk == b2w2Calc);
+            bool rawIsBW      = (bwChk == bwCalc);
+            if ((isB2W2 && !rawIsB2W2) || (isBW && !rawIsBW))
+            {
+                note = "BW/B2W2 save layout does not match the game version";
+                return false;
+            }
+        }
+        const uint32_t from      = G5_BOX_START + (uint32_t)editedBox * G5_BOX_STRIDE;
+        const uint32_t to        = from + G5_BOX_DATA;
+        const uint32_t boxChk    = from + 0xFF2;
+        const uint32_t mirrorChk = (isB2W2 ? 0x25F02u : 0x23F02u) + (uint32_t)editedBox * 2;
+        const uint32_t tableChk  = isB2W2 ? 0x25FA2u : 0x23F9Au;
+
+        u8* d = sav.rawData().get();
+        // Restore everything outside the edited box before PKSM-Core recomputes checksums.
+        for (uint32_t i = 0; i < length; i++)
+            if ((i < from || i >= to) && d[i] != before[i])
+                d[i] = before[i];
+        sav.finishEditing();
+        d = sav.rawData().get();
+        if (isB2W2)
+        {
+            // Keep Memory Link block CRCs untouched (SavB2W2::resign() overwrites them without re-encrypting).
+            for (uint32_t off : {0x7E008u, 0x7E408u, 0x7E808u})
+            {
+                d[off]     = before[off];
+                d[off + 1] = before[off + 1];
+            }
+        }
+        uint32_t sums = 0, other = 0;
+        for (uint32_t i = 0; i < length; i++)
+        {
+            if ((i >= from && i < to) || d[i] == before[i])
+                continue;
+            if ((i >= boxChk && i < boxChk + 2) || (i >= mirrorChk && i < mirrorChk + 2) ||
+                (i >= tableChk && i < tableChk + 2))
+                sums++;
+            else
+                other++;
+        }
+        if (other || sums > 6)
+        {
+            note = "the save changed more than the box and its checksums (" + std::to_string(other) + "/" +
+                   std::to_string(sums) + " bytes)";
+            memcpy(d, before, length);
+            sav.beginEditing();
+            return false;
+        }
+        sav.beginEditing();
+        note = std::string(isB2W2 ? "Gen 5 (B2/W2)" : "Gen 5 (B/W)") + ", box " + std::to_string(editedBox + 1) +
+               ": only that box, its CRC, checksum mirror and table CRC (" + std::to_string(sums) + " checksum bytes)";
+        return true;
+    }
+
     // --- items (v0.53) -------------------------------------------------------------
     bool addItemToSave(pksm::Sav& sav, uint16_t id, bool gen2Id, std::string& where)
     {
@@ -584,9 +681,9 @@ namespace walkerbox
             where = "PC";
             return true;
         }
-        // v0.56: Gen 7 too; v0.62: Diamond / Pearl / Platinum (no item PC in Gen 4 either -> the bag)
+        // v0.56: Gen 7 too; v0.62: Diamond / Pearl / Platinum (no item PC in Gen 4 either -> the bag); Gen 5: bag
         if (sav.generation() == pksm::Generation::SIX || sav.generation() == pksm::Generation::SEVEN ||
-            sav.generation() == pksm::Generation::FOUR)
+            sav.generation() == pksm::Generation::FOUR || sav.generation() == pksm::Generation::FIVE)
         {
             for (auto& [pouch, valid] : sav.validItems())
             {
@@ -655,12 +752,22 @@ namespace walkerbox
         const uint32_t g4crc = g4 ? (uint32_t)static_cast<const pksm::Sav4&>(sav).getGBO() +
                                         (sav.version() == pksm::GameVersion::Pt ? 0xCF2A : 0xC0FE)
                                   : 0;
-        if (!g2 && !g4 && !g6 && !g7)
+        // Gen 5 (BW / B2W2): all 5 bag pouches live in block 25 (0x18400); only that block's CRC, its mirror in
+        // block 69 (BW) / 73 (B2W2), and the table CRC may change. B2W2 Memory Link CRCs are restored from `before`.
+        const bool g5B2W2 = sav.generation() == pksm::Generation::FIVE &&
+                            (sav.version() == pksm::GameVersion::B2 || sav.version() == pksm::GameVersion::W2);
+        const bool g5BW = sav.generation() == pksm::Generation::FIVE &&
+                          (sav.version() == pksm::GameVersion::B || sav.version() == pksm::GameVersion::W);
+        const bool g5        = (g5BW || g5B2W2) && length == 0x80000;
+        const uint32_t g5chk = g5B2W2 ? 0x18DEEu : 0x18DC2u;
+        const uint32_t g5mir = g5B2W2 ? 0x25F32u : 0x23F32u;
+        const uint32_t g5tbl = g5B2W2 ? 0x25FA2u : 0x23F9Au;
+        if (!g2 && !g4 && !g5 && !g6 && !g7)
         {
-            note = "items: only Gen 2, 4 (D/P/Pt), 6 and 7 saves";
+            note = "items: only Gen 2, 4 (D/P/Pt), 5 (B/W/B2/W2), 6 and 7 saves";
             return false;
         }
-        if (g4 || g6 || g7)
+        if (g4 || g5 || g6 || g7)
         {
             std::shared_ptr<u8[]> b(new u8[length]);
             memcpy(b.get(), before, length);
@@ -669,6 +776,20 @@ namespace walkerbox
             {
                 note = "the save's checksums were not valid before the edit";
                 return false;
+            }
+            if (g5)
+            {
+                uint16_t bwChk    = (uint16_t)(before[0x23F9A] | (before[0x23F9B] << 8));
+                uint16_t bwCalc   = pksm::crypto::ccitt16({before + 0x23F00, 0x8C});
+                uint16_t b2w2Chk  = (uint16_t)(before[0x25FA2] | (before[0x25FA3] << 8));
+                uint16_t b2w2Calc = pksm::crypto::ccitt16({before + 0x25F00, 0x94});
+                bool rawIsB2W2    = (bwChk != bwCalc) && (b2w2Chk == b2w2Calc);
+                bool rawIsBW      = (bwChk == bwCalc);
+                if ((g5B2W2 && !rawIsB2W2) || (g5BW && !rawIsBW))
+                {
+                    note = "items: BW/B2W2 save layout does not match the game version";
+                    return false;
+                }
             }
         }
         u8* d = sav.rawData().get();
@@ -695,6 +816,14 @@ namespace walkerbox
         }
         sav.finishEditing();
         d = sav.rawData().get();
+        if (g5 && g5B2W2)
+        {
+            for (uint32_t off : {0x7E008u, 0x7E408u, 0x7E808u})
+            {
+                d[off]     = before[off];
+                d[off + 1] = before[off + 1];
+            }
+        }
         uint32_t sums = 0, other = 0;
         std::string where;
         for (uint32_t i = 0; i < length; i++)
@@ -709,8 +838,10 @@ namespace walkerbox
             else if (g7 && i >= g7SigStart(length) && i < g7SigStart(length) + 0x80)
                 continue; // Gen 7 signature over the block table (re-made by PKSM-Core like the game's)
             else if ((g2 && i >= 0x2000 && i < 0x4000) || ((g6 || g7) && i >= length - 0x200) ||
-                     (g4 && i >= g4crc && i < g4crc + 2))
-                sums++; // Gen 2 main checksum / X/Y / Gen 7 block table checksum / Gen 4 general block CRC
+                     (g4 && i >= g4crc && i < g4crc + 2) ||
+                     (g5 && ((i >= g5chk && i < g5chk + 2) || (i >= g5mir && i < g5mir + 2) ||
+                             (i >= g5tbl && i < g5tbl + 2))))
+                sums++; // Gen 2 main checksum / X/Y / Gen 7 block table checksum / Gen 4 general block CRC / Gen 5 block 25 + mirror + table CRC
             else
                 other++;
             if (where.size() < 80)
@@ -720,7 +851,7 @@ namespace walkerbox
                 where += b;
             }
         }
-        if (other || sums > 2)
+        if (other || sums > (g5 ? 6u : 2u))
         {
             note = "items: the save changed more than the item list and its checksum (" + std::to_string(other) + "/" +
                    std::to_string(sums) + " bytes; list " + std::to_string(lo) + "-" + std::to_string(hi) + ";" +
@@ -774,7 +905,8 @@ namespace walkerbox
             backup = true;
         }
         sav.beginEditing();
-        note = std::string(g2 ? "Gen 2" : g4 ? "Gen 4" : g7 ? "Gen 7" : "Gen 6") + (backup ? " (+ Crystal's backup copy)" : "") +
+        note = std::string(g2 ? "Gen 2" : g4 ? "Gen 4" : g5 ? "Gen 5" : g7 ? "Gen 7" : "Gen 6") +
+               (backup ? " (+ Crystal's backup copy)" : "") +
                " items: only the item list (" + std::to_string(hi - lo) +
                " bytes) and its checksum";
         return true;

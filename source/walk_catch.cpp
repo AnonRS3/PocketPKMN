@@ -17,6 +17,7 @@
 #include "pkx/PK2.hpp"
 #include "pkx/PK3.hpp" // v0.94: Gen 3 catches
 #include "pkx/PK4.hpp"
+#include "pkx/PK5.hpp"
 #include "pkx/PK6.hpp"
 #include "pkx/PK7.hpp"
 #include "utils/DateTime.hpp"
@@ -222,6 +223,51 @@ namespace walkerbox
                 if (pid % 25 == nature)
                     return pid;
             }
+        }
+
+        // Gen 5 (Black / White / Black 2 / White 2). Hatched-egg templates (flags & 2) have free PID and IVs in Gen 5;
+        // wild/static/gift templates keep their original PID/IVs and only update trainer metadata.
+        bool buildGen5(const CatchTemplate& t, const CatchTrainer& tr, bool shiny, bool female, Rng& rng,
+            const Date& today, std::unique_ptr<pksm::PKX>& out, std::string& why)
+        {
+            if (t.len != pksm::PK5::BOX_LENGTH)
+            {
+                why = "template is not a Gen 5 Pokemon";
+                return false;
+            }
+            std::vector<u8> buf(t.data, t.data + t.len);
+            auto pk = pksm::PKX::getPKM(pksm::Generation::FIVE, buf.data(), buf.size());
+            if (!pk || pk->generation() != pksm::Generation::FIVE)
+            {
+                why = "template cannot be read";
+                return false;
+            }
+            pk->otName(tr.name);
+            pk->TID(tr.tid);
+            pk->SID(tr.sid);
+            pk->otGender(tr.female ? pksm::Gender::Female : pksm::Gender::Male);
+            pk->language(tr.language);
+            {
+                std::string own = gameSpeciesName(tr.language, 5, u16(pk->species()));
+                pk->nickname(own.empty() ? i18n::species(pksm::Language::ENG, pk->species()) : own);
+            }
+            pk->nicknamed(false);
+            if (t.flags & 2)
+            {
+                u8 ratio = pksm::PersonalBWB2W2::gender(pk->formSpecies());
+                pk->nature(pksm::Nature{(u8)(rng.next() % 25)});
+                pk->gender(ratio == 255 ? pksm::Gender::Genderless : ratio == 254 ? pksm::Gender::Female
+                           : ratio == 0 ? pksm::Gender::Male : female ? pksm::Gender::Female : pksm::Gender::Male);
+                pk->PID(rng.next());
+                pk->shiny(shiny);
+                for (pksm::Stat s : kStats)
+                    pk->iv(s, (u8)(rng.next() % 32));
+                pk->eggDate(today);
+            }
+            pk->metDate(today);
+            pk->refreshChecksum();
+            out = std::move(pk);
+            return true;
         }
 
         // v0.61 Gen 4 (Diamond / Pearl / Platinum). A hatched-egg template (flags & 2): a new PID through PKSM-Core's
@@ -551,6 +597,8 @@ namespace walkerbox
             return buildGen2(t, tr, shell, shiny, female, rng, out, why);
         if (t.gen == 4)
             return buildGen4(t, tr, shiny, female, rng, Date{(u8)day, (u8)month, (u32)year}, out, why);
+        if (t.gen == 5)
+            return buildGen5(t, tr, shiny, female, rng, Date{(u8)day, (u8)month, (u32)year}, out, why);
         if (t.gen == 3) // v0.94: never shiny, gender from the PID (Gen 3)
             return buildGen3(t, tr, rng, out, why);
         why = "no catches for this generation yet";

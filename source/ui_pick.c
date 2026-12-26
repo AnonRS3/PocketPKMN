@@ -291,8 +291,15 @@ static void draw_mon_top(int g, const storage_box_mon *m, int frame)
 		ui_text(x, yy, k_ev[i], 8.5f, UI_SUB, 1, 'l', 1);
 		float bx = x + 26, bw = w - 48;
 		ui_rect(bx, yy - 2.5f, bw, 5, C2D_Color32(222, 232, 214, 255));
-		if (m->evs[i])
-			ui_rect(bx, yy - 2.5f, bw * m->evs[i] / 252.0f < 3 ? 3 : bw * m->evs[i] / 252.0f, 5, UI_BAND);
+		float ev_max = (gi->gen >= 3 && gi->gen <= 5) ? 255.0f : 252.0f;
+		if (m->evs[i]) {
+			float fw = bw * m->evs[i] / ev_max;
+			if (fw < 3)
+				fw = 3;
+			if (fw > bw)
+				fw = bw;
+			ui_rect(bx, yy - 2.5f, fw, 5, UI_BAND);
+		}
 		snprintf(t, sizeof(t), "%d", m->evs[i]);
 		ui_text(x + w, yy, t, 8.5f, UI_TEXT, 1, 'r', 1);
 	}

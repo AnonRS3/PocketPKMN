@@ -163,6 +163,27 @@ int main(void)
 	CHECK(routes_file_for(0x0004800D02ABCDEFULL, 4, &v) && !strcmp(v, "p"), "Pearl SD file -> dppt/p");
 	CHECK(routes_file_for(0x0004800D03000000ULL, 4, &v) && !strcmp(v, "pt"), "Platinum card -> dppt/pt");
 	CHECK(!routes_file_for(0x0004800D04000000ULL, 4, &v), "HeartGold: no courses yet");
+	// Gen 5: Black / White / Black 2 / White 2 - shared gen5.txt, DS game byte 6..9
+	one("gen5", "b", 5);
+	one("gen5", "w", 5);
+	one("gen5", "b2", 5);
+	one("gen5", "w2", 5);
+	CHECK(routes_file_for(0x0004800D06000000ULL, 5, &v) && !strcmp(v, "b") &&
+	      !strcmp(routes_file_for(0x0004800D06000000ULL, 5, &v), "gen5"), "Black card -> gen5/b");
+	CHECK(routes_file_for(0x0004800D07ABCDEFULL, 5, &v) && !strcmp(v, "w") &&
+	      !strcmp(routes_file_for(0x0004800D07ABCDEFULL, 5, &v), "gen5"), "White SD file -> gen5/w");
+	CHECK(routes_file_for(0x0004800D08000000ULL, 5, &v) && !strcmp(v, "b2") &&
+	      !strcmp(routes_file_for(0x0004800D08000000ULL, 5, &v), "gen5"), "Black 2 card -> gen5/b2");
+	CHECK(routes_file_for(0x0004800D09ABCDEFULL, 5, &v) && !strcmp(v, "w2") &&
+	      !strcmp(routes_file_for(0x0004800D09ABCDEFULL, 5, &v), "gen5"), "White 2 SD file -> gen5/w2");
+	CHECK(!routes_file_for(0x0004800D05000000ULL, 5, &v), "DS byte 5: no Gen 5 routes");
+	CHECK(!routes_file_for(0x0004800D0A000000ULL, 5, &v), "DS byte 10: no Gen 5 routes");
+	{
+		static route_file rg5;
+		CHECK(routes_load("gen5", &rg5) == 10, "gen5: 10 courses");
+		CHECK(rg5.rejected == 0, "gen5: %d lines rejected", rg5.rejected);
+		CHECK(!strcmp(rg5.course[0].unlock, "start") && !strcmp(rg5.course[9].unlock, "badges=8"), "gen5: unlocks");
+	}
 	{
 		char u[48];
 		routes_unlock_text("trials=6", u, sizeof u);
